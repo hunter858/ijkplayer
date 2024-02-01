@@ -64,7 +64,7 @@ static GLboolean yuv420sp_uploadTexture(IJK_GLES2_Renderer *renderer, SDL_VoutOv
 {
     if (!renderer || !overlay)
         return GL_FALSE;
-
+    /* 获取图像的width、height、图像数据byte存放地址*/
     const GLsizei widths[2]    = { overlay->pitches[0], overlay->pitches[1] / 2 };
     const GLsizei heights[2]   = { overlay->h,          overlay->h / 2 };
     const GLubyte *pixels[2]   = { overlay->pixels[0],  overlay->pixels[1] };
@@ -76,7 +76,7 @@ static GLboolean yuv420sp_uploadTexture(IJK_GLES2_Renderer *renderer, SDL_VoutOv
             ALOGE("[yuv420sp] unexpected format %x\n", overlay->format);
             return GL_FALSE;
     }
-
+    /* 绑定Y纹理，传入 Y 数据到相应的纹理空间*/
     glBindTexture(GL_TEXTURE_2D, renderer->plane_textures[0]);
     glTexImage2D(GL_TEXTURE_2D,
                  0,
@@ -87,7 +87,7 @@ static GLboolean yuv420sp_uploadTexture(IJK_GLES2_Renderer *renderer, SDL_VoutOv
                  GL_RED_EXT,
                  GL_UNSIGNED_BYTE,
                  pixels[0]);
-
+    /* 绑定UV纹理，传入 UV 数据到相应的纹理空间*/
     glBindTexture(GL_TEXTURE_2D, renderer->plane_textures[1]);
     glTexImage2D(GL_TEXTURE_2D,
                  0,
@@ -107,12 +107,13 @@ IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_yuv420sp()
     IJK_GLES2_Renderer *renderer = IJK_GLES2_Renderer_create_base(IJK_GLES2_getFragmentShader_yuv420sp());
     if (!renderer)
         goto fail;
-
+    /* 从programe中获取 Y 纹理标识符 存入 us2_sampler[0] 中*/
     renderer->us2_sampler[0] = glGetUniformLocation(renderer->program, "us2_SamplerX"); IJK_GLES2_checkError_TRACE("glGetUniformLocation(us2_SamplerX)");
+    /* 从programe中获取 UV 纹理标识符 存入 us2_sampler[1] 中*/
     renderer->us2_sampler[1] = glGetUniformLocation(renderer->program, "us2_SamplerY"); IJK_GLES2_checkError_TRACE("glGetUniformLocation(us2_SamplerY)");
-
+    /*  从programe中获取 颜色矩阵标识符*/
     renderer->um3_color_conversion = glGetUniformLocation(renderer->program, "um3_ColorConversion"); IJK_GLES2_checkError_TRACE("glGetUniformLocation(um3_ColorConversionMatrix)");
-
+    /* 函数指针指向YUV420sp 相应函数的实现*/
     renderer->func_use            = yuv420sp_use;
     renderer->func_getBufferWidth = yuv420sp_getBufferWidth;
     renderer->func_uploadTexture  = yuv420sp_uploadTexture;

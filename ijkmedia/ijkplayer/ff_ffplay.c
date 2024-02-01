@@ -140,6 +140,7 @@ int64_t get_valid_channel_layout(int64_t channel_layout, int channels)
 
 static void free_picture(Frame *vp);
 
+/* 存入一个节点，唤醒packet_queue_get 等待锁*/
 static int packet_queue_put_private(PacketQueue *q, AVPacket *pkt)
 {
     MyAVPacketList *pkt1;
@@ -188,6 +189,7 @@ static int packet_queue_put_private(PacketQueue *q, AVPacket *pkt)
     return 0;
 }
 
+/* 入队列一个节点*/
 static int packet_queue_put(PacketQueue *q, AVPacket *pkt)
 {
     int ret;
@@ -201,7 +203,7 @@ static int packet_queue_put(PacketQueue *q, AVPacket *pkt)
 
     return ret;
 }
-
+/* 入队列一个空包*/
 static int packet_queue_put_nullpacket(PacketQueue *q, int stream_index)
 {
     AVPacket pkt1, *pkt = &pkt1;
@@ -212,7 +214,7 @@ static int packet_queue_put_nullpacket(PacketQueue *q, int stream_index)
     return packet_queue_put(q, pkt);
 }
 
-/* packet queue handling */
+/* 初始化队列 */
 static int packet_queue_init(PacketQueue *q)
 {
     memset(q, 0, sizeof(PacketQueue));
@@ -230,6 +232,7 @@ static int packet_queue_init(PacketQueue *q)
     return 0;
 }
 
+/* 清空队列内的packet*/
 static void packet_queue_flush(PacketQueue *q)
 {
     MyAVPacketList *pkt, *pkt1;
@@ -253,6 +256,7 @@ static void packet_queue_flush(PacketQueue *q)
     SDL_UnlockMutex(q->mutex);
 }
 
+/* 销毁队列*/
 static void packet_queue_destroy(PacketQueue *q)
 {
     packet_queue_flush(q);
@@ -270,6 +274,7 @@ static void packet_queue_destroy(PacketQueue *q)
     SDL_DestroyCond(q->cond);
 }
 
+/* 中断队列*/
 static void packet_queue_abort(PacketQueue *q)
 {
     SDL_LockMutex(q->mutex);
@@ -281,6 +286,7 @@ static void packet_queue_abort(PacketQueue *q)
     SDL_UnlockMutex(q->mutex);
 }
 
+/* 启用队列*/
 static void packet_queue_start(PacketQueue *q)
 {
     SDL_LockMutex(q->mutex);
@@ -289,6 +295,7 @@ static void packet_queue_start(PacketQueue *q)
     SDL_UnlockMutex(q->mutex);
 }
 
+/* 获取第一个节点*/
 /* return < 0 if aborted, 0 if no packet and > 0 if packet.  */
 static int packet_queue_get(PacketQueue *q, AVPacket *pkt, int block, int *serial)
 {
@@ -333,10 +340,12 @@ static int packet_queue_get(PacketQueue *q, AVPacket *pkt, int block, int *seria
     return ret;
 }
 
+/* 去缓冲等待水位后获取第一个节点*/
 static int packet_queue_get_or_buffering(FFPlayer *ffp, PacketQueue *q, AVPacket *pkt, int *serial, int *finished)
 {
     assert(finished);
     if (!ffp->packet_buffering)
+        /* 默认packet_buffering 为1（表示开启buffer缓冲配置）*/
         return packet_queue_get(q, pkt, 1, serial);
 
     while (1) {
@@ -362,6 +371,7 @@ static int packet_queue_get_or_buffering(FFPlayer *ffp, PacketQueue *q, AVPacket
     return 1;
 }
 
+/* 初始化解码器*/
 static void decoder_init(Decoder *d, AVCodecContext *avctx, PacketQueue *queue, SDL_cond *empty_queue_cond) {
     memset(d, 0, sizeof(Decoder));
     d->avctx = avctx;
@@ -563,6 +573,7 @@ fail0:
     return ret;
 }
 
+/* 解码*/
 static int decoder_decode_frame(FFPlayer *ffp, Decoder *d, AVFrame *frame, AVSubtitle *sub) {
     int ret = AVERROR(EAGAIN);
 
@@ -589,7 +600,9 @@ static int decoder_decode_frame(FFPlayer *ffp, Decoder *d, AVFrame *frame, AVSub
                     case AVMEDIA_TYPE_AUDIO:
                         ret = avcodec_receive_frame(d->avctx, frame);
                         if (ret >= 0) {
+                            /* 获取音频 timeBase*/
                             AVRational tb = (AVRational){1, frame->sample_rate};
+                            /* 计算pts 的正确值*/
                             if (frame->pts != AV_NOPTS_VALUE)
                                 frame->pts = av_rescale_q(frame->pts, av_codec_get_pkt_timebase(d->avctx), tb);
                             else if (d->next_pts != AV_NOPTS_VALUE)
@@ -615,23 +628,28 @@ static int decoder_decode_frame(FFPlayer *ffp, Decoder *d, AVFrame *frame, AVSub
 
         do {
             if (d->queue->nb_packets == 0)
+                /*  当decoder 的packet 数量为0 的时候发送信号，继续塞入AVPacket*/
                 SDL_CondSignal(d->empty_queue_cond);
             if (d->packet_pending) {
+                /* 当有pending的数据包是，使用*/
                 av_packet_move_ref(&pkt, &d->pkt);
                 d->packet_pending = 0;
             } else {
+                /* 获取队列头部的AVPacket*/
                 if (packet_queue_get_or_buffering(ffp, d->queue, &pkt, &d->pkt_serial, &d->finished) < 0)
                     return -1;
             }
         } while (d->queue->serial != d->pkt_serial);
 
         if (pkt.data == flush_pkt.data) {
+            /*  当遇到‘空包’ 清空队列*/
             avcodec_flush_buffers(d->avctx);
             d->finished = 0;
             d->next_pts = d->start_pts;
             d->next_pts_tb = d->start_pts_tb;
         } else {
             if (d->avctx->codec_type == AVMEDIA_TYPE_SUBTITLE) {
+                /*  解码器为字幕时的逻辑*/
                 int got_frame = 0;
                 ret = avcodec_decode_subtitle2(d->avctx, sub, &got_frame, &pkt);
                 if (ret < 0) {
@@ -655,6 +673,7 @@ static int decoder_decode_frame(FFPlayer *ffp, Decoder *d, AVFrame *frame, AVSub
     }
 }
 
+/* 销毁解码器*/
 static void decoder_destroy(Decoder *d) {
     av_packet_unref(&d->pkt);
     avcodec_free_context(&d->avctx);
@@ -667,6 +686,7 @@ static void frame_queue_unref_item(Frame *vp)
     avsubtitle_free(&vp->sub);
 }
 
+/* 初始化解码帧队列*/
 static int frame_queue_init(FrameQueue *f, PacketQueue *pktq, int max_size, int keep_last)
 {
     int i;
@@ -688,6 +708,7 @@ static int frame_queue_init(FrameQueue *f, PacketQueue *pktq, int max_size, int 
     return 0;
 }
 
+/* 销毁解码 帧队列*/
 static void frame_queue_destory(FrameQueue *f)
 {
     int i;
@@ -701,6 +722,7 @@ static void frame_queue_destory(FrameQueue *f)
     SDL_DestroyCond(f->cond);
 }
 
+/* 发送唤起信号 帧队列*/
 static void frame_queue_signal(FrameQueue *f)
 {
     SDL_LockMutex(f->mutex);
@@ -708,21 +730,25 @@ static void frame_queue_signal(FrameQueue *f)
     SDL_UnlockMutex(f->mutex);
 }
 
+/* 获取当前Frame 帧队列*/
 static Frame *frame_queue_peek(FrameQueue *f)
 {
     return &f->queue[(f->rindex + f->rindex_shown) % f->max_size];
 }
 
+/* 获取当前Frame 的下一个Frame 帧队列*/
 static Frame *frame_queue_peek_next(FrameQueue *f)
 {
     return &f->queue[(f->rindex + f->rindex_shown + 1) % f->max_size];
 }
 
+/* 获取上一个Frame 帧队列*/
 static Frame *frame_queue_peek_last(FrameQueue *f)
 {
     return &f->queue[f->rindex];
 }
 
+/* 获取一个可写Frame 帧队列*/
 static Frame *frame_queue_peek_writable(FrameQueue *f)
 {
     /* wait until we have space to put a new frame */
@@ -739,6 +765,7 @@ static Frame *frame_queue_peek_writable(FrameQueue *f)
     return &f->queue[f->windex];
 }
 
+/* 获取一个可读Fram 帧队列*/
 static Frame *frame_queue_peek_readable(FrameQueue *f)
 {
     /* wait until we have a readable a new frame */
@@ -755,6 +782,7 @@ static Frame *frame_queue_peek_readable(FrameQueue *f)
     return &f->queue[(f->rindex + f->rindex_shown) % f->max_size];
 }
 
+/* 更新写索引 帧队列*/
 static void frame_queue_push(FrameQueue *f)
 {
     if (++f->windex == f->max_size)
@@ -765,6 +793,7 @@ static void frame_queue_push(FrameQueue *f)
     SDL_UnlockMutex(f->mutex);
 }
 
+/* 更新读索引 帧队列*/
 static void frame_queue_next(FrameQueue *f)
 {
     if (f->keep_last && !f->rindex_shown) {
@@ -780,12 +809,14 @@ static void frame_queue_next(FrameQueue *f)
     SDL_UnlockMutex(f->mutex);
 }
 
+/* 获取队列Frame节点个数 帧队列*/
 /* return the number of undisplayed frames in the queue */
 static int frame_queue_nb_remaining(FrameQueue *f)
 {
     return f->size - f->rindex_shown;
 }
 
+/* 获取最近播放Frame 在媒体文件的位置*/
 /* return last shown position */
 #ifdef FFP_MERGE
 static int64_t frame_queue_last_pos(FrameQueue *f)
@@ -798,6 +829,7 @@ static int64_t frame_queue_last_pos(FrameQueue *f)
 }
 #endif
 
+/* 中止解码器*/
 static void decoder_abort(Decoder *d, FrameQueue *fq)
 {
     packet_queue_abort(d->queue);
@@ -1252,22 +1284,28 @@ static double compute_target_delay(FFPlayer *ffp, double delay, VideoState *is)
     double sync_threshold, diff = 0;
 
     /* update delay to follow master synchronisation source */
+    /* 以音频时钟为主时钟的情况*/
     if (get_master_sync_type(is) != AV_SYNC_VIDEO_MASTER) {
         /* if video is slave, we try to correct big delays by
            duplicating or deleting a frame */
+        /* 获取当前播放的音频和视频 进度 的差值*/
         diff = get_clock(&is->vidclk) - get_master_clock(is);
 
         /* skip or repeat frame. We take into account the
            delay to compute the threshold. I still don't know
            if it is the best guess */
+        /* 计算同步阀值 */
         sync_threshold = FFMAX(AV_SYNC_THRESHOLD_MIN, FFMIN(AV_SYNC_THRESHOLD_MAX, delay));
         /* -- by bbcallen: replace is->max_frame_duration with AV_NOSYNC_THRESHOLD */
         if (!isnan(diff) && fabs(diff) < AV_NOSYNC_THRESHOLD) {
             if (diff <= -sync_threshold)
+                /* diff 为负值代表 视频比音频慢*/
                 delay = FFMAX(0, delay + diff);
             else if (diff >= sync_threshold && delay > AV_SYNC_FRAMEDUP_THRESHOLD)
+                /* diff为正数，且延迟超过 AV_SYNC_FRAMEDUP_THRESHOLD阀值 累加*/
                 delay = delay + diff;
             else if (diff >= sync_threshold)
+                /* 超过阀值的情况，加倍*/
                 delay = 2 * delay;
         }
     }
@@ -1315,24 +1353,30 @@ static void video_refresh(FFPlayer *opaque, double *remaining_time)
         check_external_clock_speed(is);
 
     if (!ffp->display_disable && is->show_mode != SHOW_MODE_VIDEO && is->audio_st) {
+        /* /以音频时钟为主时钟的情况*/
         time = av_gettime_relative() / 1000000.0;
         if (is->force_refresh || is->last_vis_time + ffp->rdftspeed < time) {
+            /* 符合立即刷新的情况，且  is->last_vis_time +0.02 仍然小于当前时间*/
             video_display2(ffp);
             is->last_vis_time = time;
         }
         *remaining_time = FFMIN(*remaining_time, is->last_vis_time + ffp->rdftspeed - time);
     }
-
+    
+    /*判断视频流存在*/
     if (is->video_st) {
 retry:
         if (frame_queue_nb_remaining(&is->pictq) == 0) {
+            /*  队列中没有视频帧 什么也不做*/
             // nothing to do, no picture to display in the queue
         } else {
             double last_duration, duration, delay;
             Frame *vp, *lastvp;
 
             /* dequeue the picture */
+            /* 获取上一帧*/
             lastvp = frame_queue_peek_last(&is->pictq);
+            /* 获取准备播放的当前帧*/
             vp = frame_queue_peek(&is->pictq);
 
             if (vp->serial != is->videoq.serial) {
@@ -1341,33 +1385,41 @@ retry:
             }
 
             if (lastvp->serial != vp->serial)
+                /*  当seek或者快进、快退的情况重新赋值 frame_time 时间*/
                 is->frame_timer = av_gettime_relative() / 1000000.0;
 
             if (is->paused)
+                /* 暂停的情况重复显示上一帧*/
                 goto display;
 
             /* compute nominal last_duration */
+            /* last_duration 表示上一帧播放时间*/
             last_duration = vp_duration(is, lastvp, vp);
+            /* delay 表示当前帧需要播放的时间*/
             delay = compute_target_delay(ffp, last_duration, is);
 
             time= av_gettime_relative()/1000000.0;
             if (isnan(is->frame_timer) || time < is->frame_timer)
+                /*  is->frame_timer 不准的情况下更新*/
                 is->frame_timer = time;
             if (time < is->frame_timer + delay) {
+                /* 即将播放的帧+播放时长 大于 当前时间，则可以播放，跳转到display播放*/
                 *remaining_time = FFMIN(is->frame_timer + delay - time, *remaining_time);
                 goto display;
             }
-
+            /*  更新 is->frame_timer时间*/
             is->frame_timer += delay;
             if (delay > 0 && time - is->frame_timer > AV_SYNC_THRESHOLD_MAX)
                 is->frame_timer = time;
 
             SDL_LockMutex(is->pictq.mutex);
             if (!isnan(vp->pts))
+                /* 更新视频时钟*/
                 update_video_pts(is, vp->pts, vp->pos, vp->serial);
             SDL_UnlockMutex(is->pictq.mutex);
 
             if (frame_queue_nb_remaining(&is->pictq) > 1) {
+                /* 队列视频帧>1 的情况 当前帧展示时间 大于当前时间，则丢掉该帧*/
                 Frame *nextvp = frame_queue_peek_next(&is->pictq);
                 duration = vp_duration(is, vp, nextvp);
                 if(!is->step && (ffp->framedrop > 0 || (ffp->framedrop && get_master_sync_type(is) != AV_SYNC_VIDEO_MASTER)) && time > is->frame_timer + duration) {
@@ -1377,6 +1429,7 @@ retry:
             }
 
             if (is->subtitle_st) {
+                /* 视频字幕流的情况 暂不分析*/
                 while (frame_queue_nb_remaining(&is->subpq) > 0) {
                     sp = frame_queue_peek(&is->subpq);
 
@@ -1398,8 +1451,9 @@ retry:
                     }
                 }
             }
-
+            /* Video Frame queue 索引+1*/
             frame_queue_next(&is->pictq);
+            /*  设置立即刷新*/
             is->force_refresh = 1;
 
             SDL_LockMutex(ffp->is->play_mutex);
@@ -1412,11 +1466,13 @@ retry:
         }
 display:
         /* display picture */
+        /* 渲染开启、force_refresh ==1 、show_mode 默认为 SHOW_MODE_VIDEO 的情况渲染*/
         if (!ffp->display_disable && is->force_refresh && is->show_mode == SHOW_MODE_VIDEO && is->pictq.rindex_shown)
             video_display2(ffp);
     }
     is->force_refresh = 0;
     if (ffp->show_status) {
+        /* show_status 默认为 0，这部分逻辑不分析*/
         static int64_t last_time;
         int64_t cur_time;
         int aqsize, vqsize, sqsize __unused;
@@ -1698,6 +1754,7 @@ static int get_video_frame(FFPlayer *ffp, AVFrame *frame)
         double dpts = NAN;
 
         if (frame->pts != AV_NOPTS_VALUE)
+            /*  获取当前展示帧 的PTS*/
             dpts = av_q2d(is->video_st->time_base) * frame->pts;
 
         frame->sample_aspect_ratio = av_guess_sample_aspect_ratio(is->ic, is->video_st, frame);
@@ -1705,11 +1762,12 @@ static int get_video_frame(FFPlayer *ffp, AVFrame *frame)
         if (ffp->framedrop>0 || (ffp->framedrop && get_master_sync_type(is) != AV_SYNC_VIDEO_MASTER)) {
             ffp->stat.decode_frame_count++;
             if (frame->pts != AV_NOPTS_VALUE) {
+                /* 获取当前展示帧 于系统时间的 差值diff*/
                 double diff = dpts - get_master_clock(is);
-                if (!isnan(diff) && fabs(diff) < AV_NOSYNC_THRESHOLD &&
-                    diff - is->frame_last_filter_delay < 0 &&
-                    is->viddec.pkt_serial == is->vidclk.serial &&
-                    is->videoq.nb_packets) {
+                if (!isnan(diff) && fabs(diff) < AV_NOSYNC_THRESHOLD &&  /*  差值小于100*/
+                    diff - is->frame_last_filter_delay < 0 &&        /* 视频比音频慢的条件*/
+                    is->viddec.pkt_serial == is->vidclk.serial &&    /* 序列号一致（同一个播放序列*/
+                    is->videoq.nb_packets) {                         /* 视频队列还有其它视频帧*/
                     is->frame_drops_early++;
                     is->continuous_frame_drops_early++;
                     if (is->continuous_frame_drops_early > ffp->framedrop) {
@@ -1717,6 +1775,7 @@ static int get_video_frame(FFPlayer *ffp, AVFrame *frame)
                     } else {
                         ffp->stat.drop_frame_count++;
                         ffp->stat.drop_frame_rate = (float)(ffp->stat.drop_frame_count) / (float)(ffp->stat.decode_frame_count);
+                        /*  丢弃该帧*/
                         av_frame_unref(frame);
                         got_picture = 0;
                     }
@@ -1995,13 +2054,14 @@ static int audio_thread(void *arg)
 
     if (!frame)
         return AVERROR(ENOMEM);
-
+    /* 循环decoder 获取 音频AVFrame*/
     do {
         ffp_audio_statistic_l(ffp);
         if ((got_frame = decoder_decode_frame(ffp, &is->auddec, frame, NULL)) < 0)
             goto the_end;
-
+        /*  decoder解码成功*/
         if (got_frame) {
+            
                 tb = (AVRational){1, frame->sample_rate};
                 if (ffp->enable_accurate_seek && is->audio_accurate_seek_req && !is->seek_req) {
                     frame_pts = (frame->pts == AV_NOPTS_VALUE) ? NAN : frame->pts * av_q2d(tb);
@@ -2176,6 +2236,7 @@ static int ffplay_video_thread(void *arg)
 {
     FFPlayer *ffp = arg;
     VideoState *is = ffp->is;
+    /* 初始化frame*/
     AVFrame *frame = av_frame_alloc();
     double pts;
     double duration;
@@ -2210,8 +2271,9 @@ static int ffplay_video_thread(void *arg)
 #endif
         return AVERROR(ENOMEM);
     }
-
+    /* 获取视频Frame的 for循环*/
     for (;;) {
+        /* 获取解码后的视频帧*/
         ret = get_video_frame(ffp, frame);
         if (ret < 0)
             goto the_end;
@@ -2219,6 +2281,7 @@ static int ffplay_video_thread(void *arg)
             continue;
 
         if (ffp->get_frame_mode) {
+            /* 默认配置0 ，暂不分析该代码 （get_frame_mode == 0）*/
             if (!ffp->get_img_info || ffp->get_img_info->count <= 0) {
                 av_frame_unref(frame);
                 continue;
@@ -2315,11 +2378,15 @@ static int ffplay_video_thread(void *arg)
                 is->frame_last_filter_delay = 0;
             tb = av_buffersink_get_time_base(filt_out);
 #endif
+            /* 获取视频帧播放时间*/
             duration = (frame_rate.num && frame_rate.den ? av_q2d((AVRational){frame_rate.den, frame_rate.num}) : 0);
+            /* 视频Frame 展示展示时间pts*/
             pts = (frame->pts == AV_NOPTS_VALUE) ? NAN : frame->pts * av_q2d(tb);
+            /* 入队列操作*/
             ret = queue_picture(ffp, frame, pts, duration, frame->pkt_pos, is->viddec.pkt_serial);
+            /* 释放引用*/
             av_frame_unref(frame);
-#if CONFIG_AVFILTER
+#if CONFIG_AVFILTER /* 滤镜代码、暂不分析*/
         }
 #endif
 
@@ -2327,7 +2394,7 @@ static int ffplay_video_thread(void *arg)
             goto the_end;
     }
  the_end:
-#if CONFIG_AVFILTER
+#if CONFIG_AVFILTER /* 滤镜代码、暂不分析*/
     avfilter_graph_free(&graph);
 #endif
     av_log(NULL, AV_LOG_INFO, "convert image convert_frame_count = %d\n", convert_frame_count);
@@ -2641,6 +2708,7 @@ static void sdl_audio_callback(void *opaque, Uint8 *stream, int len)
     ffp->audio_callback_time = av_gettime_relative();
 
     if (ffp->pf_playback_rate_changed) {
+        /*  播放速度发生变化的回调设置*/
         ffp->pf_playback_rate_changed = 0;
 #if defined(__ANDROID__)
         if (!ffp->soundtouch_enable) {
@@ -2651,25 +2719,32 @@ static void sdl_audio_callback(void *opaque, Uint8 *stream, int len)
 #endif
     }
     if (ffp->pf_playback_volume_changed) {
+        /* 音量发生变化的回调设置*/
         ffp->pf_playback_volume_changed = 0;
         SDL_AoutSetPlaybackVolume(ffp->aout, ffp->pf_playback_volume);
     }
 
     while (len > 0) {
         if (is->audio_buf_index >= is->audio_buf_size) {
+            /* audio_buf 缓存已读完的操作
+              解码新的音频数据 */
            audio_size = audio_decode_frame(ffp);
            if (audio_size < 0) {
-                /* if error, just output silence */
+               /* 解码失败的情况*/
+               /* if error, just output silence */
                is->audio_buf = NULL;
                is->audio_buf_size = SDL_AUDIO_MIN_BUFFER_SIZE / is->audio_tgt.frame_size * is->audio_tgt.frame_size;
            } else {
                if (is->show_mode != SHOW_MODE_VIDEO)
                    update_sample_display(is, (int16_t *)is->audio_buf, audio_size);
+               /* 解码成功、更新size */
                is->audio_buf_size = audio_size;
            }
+           /* 更新可读取音频字节索引*/
            is->audio_buf_index = 0;
         }
         if (is->auddec.pkt_serial != is->audioq.serial) {
+            /* 当seek操作或切换播放源的情况 设置为0 表静音*/
             is->audio_buf_index = is->audio_buf_size;
             memset(stream, 0, len);
             // stream += len;
@@ -2677,16 +2752,20 @@ static void sdl_audio_callback(void *opaque, Uint8 *stream, int len)
             SDL_AoutFlushAudio(ffp->aout);
             break;
         }
+        /*  len1 表示获取缓存的audio 数据还剩多少*/
         len1 = is->audio_buf_size - is->audio_buf_index;
         if (len1 > len)
             len1 = len;
         if (!is->muted && is->audio_buf && is->audio_volume == SDL_MIX_MAXVOLUME)
+            /* 复制音频数据到stream*/
             memcpy(stream, (uint8_t *)is->audio_buf + is->audio_buf_index, len1);
         else {
             memset(stream, 0, len1);
             if (!is->muted && is->audio_buf)
+                /* 复制音频数据到stream*/
                 SDL_MixAudio(stream, (uint8_t *)is->audio_buf + is->audio_buf_index, len1, is->audio_volume);
         }
+        /* 更新读取位置*/
         len -= len1;
         stream += len1;
         is->audio_buf_index += len1;
@@ -2698,11 +2777,13 @@ static void sdl_audio_callback(void *opaque, Uint8 *stream, int len)
         sync_clock_to_slave(&is->extclk, &is->audclk);
     }
     if (!ffp->first_audio_frame_rendered) {
+        /* /音频首次播放 发送FFP_MSG_AUDIO_RENDERING_START消息通知*/
         ffp->first_audio_frame_rendered = 1;
         ffp_notify_msg1(ffp, FFP_MSG_AUDIO_RENDERING_START);
     }
 
     if (is->latest_audio_seek_load_serial == is->audio_clock_serial) {
+        /* 序列号不一致发送消息通知*/
         int latest_audio_seek_load_serial = __atomic_exchange_n(&(is->latest_audio_seek_load_serial), -1, memory_order_seq_cst);
         if (latest_audio_seek_load_serial == is->audio_clock_serial) {
             if (ffp->av_sync_type == AV_SYNC_AUDIO_MASTER) {
@@ -3116,6 +3197,7 @@ static int read_thread(void *arg)
 
     if (ffp->iformat_name)
         is->iformat = av_find_input_format(ffp->iformat_name);
+    /* avformat_open_input打开媒体文件*/
     err = avformat_open_input(&ic, is->filename, is->iformat, &ffp->format_opts);
     if (err < 0) {
         print_error(is->filename, err);
@@ -3209,12 +3291,13 @@ static int read_thread(void *arg)
     }
 
     is->realtime = is_realtime(ic);
-
+    /* 日志打印媒体信息*/
     av_dump_format(ic, 0, is->filename, 0);
 
     int video_stream_count = 0;
     int h264_stream_count = 0;
     int first_h264_stream = -1;
+    /* 查找媒体Stream 并赋值到相应索引*/
     for (i = 0; i < ic->nb_streams; i++) {
         AVStream *st = ic->streams[i];
         enum AVMediaType type = st->codecpar->codec_type;
@@ -3270,6 +3353,7 @@ static int read_thread(void *arg)
 #endif
 
     /* open the streams */
+    /* 打开相应的streame 音频/视频/字幕*/
     if (st_index[AVMEDIA_TYPE_AUDIO] >= 0) {
         stream_component_open(ffp, st_index[AVMEDIA_TYPE_AUDIO]);
     } else {
@@ -3344,9 +3428,11 @@ static int read_thread(void *arg)
     }
 
     for (;;) {
+        /* 检测是否退出*/
         if (is->abort_request)
             break;
 #ifdef FFP_MERGE
+        /* 检测是否暂停/继续*/
         if (is->paused != is->last_paused) {
             is->last_paused = is->paused;
             if (is->paused)
@@ -3365,30 +3451,37 @@ static int read_thread(void *arg)
             continue;
         }
 #endif
+        /* 是否有seek请求*/
         if (is->seek_req) {
             int64_t seek_target = is->seek_pos;
             int64_t seek_min    = is->seek_rel > 0 ? seek_target - is->seek_rel + 2: INT64_MIN;
             int64_t seek_max    = is->seek_rel < 0 ? seek_target - is->seek_rel - 2: INT64_MAX;
 // FIXME the +-2 is due to rounding being not done in the correct direction in generation
 //      of the seek_pos/seek_rel variables
-
+            /* 暂停播放*/
             ffp_toggle_buffering(ffp, 1);
             ffp_notify_msg3(ffp, FFP_MSG_BUFFERING_UPDATE, 0, 0);
+            /* 文件的seek 操作*/
             ret = avformat_seek_file(is->ic, -1, seek_min, seek_target, seek_max, is->seek_flags);
             if (ret < 0) {
                 av_log(NULL, AV_LOG_ERROR,
                        "%s: error while seeking\n", is->ic->filename);
             } else {
+                /*  seek成功*/
                 if (is->audio_stream >= 0) {
+                    /* 把packet queue 原先的数据清空，重启编码器，*/
                     packet_queue_flush(&is->audioq);
+                    /* flush_pkt的作用是刷新，serial+1，重开一个播放序列*/
                     packet_queue_put(&is->audioq, &flush_pkt);
                     // TODO: clear invaild audio data
                     // SDL_AoutFlushAudio(ffp->aout);
                 }
+                /* 字幕流同上*/
                 if (is->subtitle_stream >= 0) {
                     packet_queue_flush(&is->subtitleq);
                     packet_queue_put(&is->subtitleq, &flush_pkt);
                 }
+                /* 视频流同上*/
                 if (is->video_stream >= 0) {
                     if (ffp->node_vdec) {
                         ffpipenode_flush(ffp->node_vdec);
@@ -3401,7 +3494,7 @@ static int read_thread(void *arg)
                 } else {
                    set_clock(&is->extclk, seek_target / (double)AV_TIME_BASE, 0);
                 }
-
+                /* 更新新的播放序列号*/
                 is->latest_video_seek_load_serial = is->videoq.serial;
                 is->latest_audio_seek_load_serial = is->audioq.serial;
                 is->latest_seek_load_start_at = av_gettime();
@@ -3419,7 +3512,9 @@ static int read_thread(void *arg)
             if (ffp->auto_resume) {
                 is->pause_req = 0;
                 if (ffp->packet_buffering)
+                    /* 默认packet_buffering 为1（表示开启buffer缓冲配置）*/
                     is->buffering_on = 1;
+                    ///
                 ffp->auto_resume = 0;
                 stream_update_pause_l(ffp);
             }
@@ -3445,6 +3540,8 @@ static int read_thread(void *arg)
             ffp_notify_msg3(ffp, FFP_MSG_SEEK_COMPLETE, (int)fftime_to_milliseconds(seek_target), ret);
             ffp_toggle_buffering(ffp, 1);
         }
+        /* AV_DISPOSITION_ATTACHED_PIC 是一个标识，如果一个流种包含这个标识的话，那就说明这个流是 一个*.mp3的文件
+         并且该流只有一个AVPacket也就是attached_pick,所以这个AVPacket 中存储的就是这个 *.mp3文件的封面图片，所以if条件成立后，将该AVPacket 送进了 Video queue队列中*/
         if (is->queue_attachments_req) {
             if (is->video_st && (is->video_st->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
                 AVPacket copy = { 0 };
@@ -3475,10 +3572,16 @@ static int read_thread(void *arg)
             SDL_UnlockMutex(wait_mutex);
             continue;
         }
+            
+            /* 非暂停 或者非播放完毕*/
         if ((!is->paused || completed) &&
+            /*  没有音频流 或者 音频播放完毕*/
             (!is->audio_st || (is->auddec.finished == is->audioq.serial && frame_queue_nb_remaining(&is->sampq) == 0)) &&
+            /* 没有视频流 或者 视频播放完毕*/
             (!is->video_st || (is->viddec.finished == is->videoq.serial && frame_queue_nb_remaining(&is->pictq) == 0))) {
+            /* 是否循环播放 （loop == 1表示只播放一次）*/
             if (ffp->loop != 1 && (!ffp->loop || --ffp->loop)) {
+                /* seek 到媒体文件头部或 start_time 位置，重新播放*/
                 stream_seek(is, ffp->start_time != AV_NOPTS_VALUE ? ffp->start_time : 0, 0, 0);
             } else if (ffp->autoexit) {
                 ret = AVERROR_EOF;
@@ -3512,6 +3615,7 @@ static int read_thread(void *arg)
             }
         }
         pkt->flags = 0;
+        /* 读取媒体数据，获得AVPacket（未解码的数据）*/
         ret = av_read_frame(ic, pkt);
         if (ret < 0) {
             int pb_eof = 0;
@@ -3527,12 +3631,13 @@ static int read_thread(void *arg)
                 pb_error = ic->pb->error;
             }
             if (ret == AVERROR_EXIT) {
+                /*  读取Packet 失败的请求，标记异常退出*/
                 pb_eof = 1;
                 pb_error = AVERROR_EXIT;
             }
 
             if (pb_eof) {
-                // 到了文件末尾，清空队列，put nullPacket
+                /* 音频/视频/字幕 插入空Packet 将缓存的packet都解出来 Frame 并处理*/
                 if (is->video_stream >= 0)
                     packet_queue_put_nullpacket(&is->videoq, is->video_stream);
                 if (is->audio_stream >= 0)
@@ -3542,7 +3647,7 @@ static int read_thread(void *arg)
                 is->eof = 1;
             }
             if (pb_error) {
-                // 出错，清空队列，put nullPacket
+                /* 同上，error的情况） 音频/视频/字幕 插入空Packet 将缓存的packet都解出来 Frame 并处理*/
                 if (is->video_stream >= 0)
                     packet_queue_put_nullpacket(&is->videoq, is->video_stream);
                 if (is->audio_stream >= 0)
@@ -3590,14 +3695,16 @@ static int read_thread(void *arg)
                 av_q2d(ic->streams[pkt->stream_index]->time_base) -
                 (double)(ffp->start_time != AV_NOPTS_VALUE ? ffp->start_time : 0) / 1000000
                 <= ((double)ffp->duration / 1000000);
+        /* 判断音频packet 是否在播放范围*/
         if (pkt->stream_index == is->audio_stream && pkt_in_play_range) {
             packet_queue_put(&is->audioq, pkt);
         } else if (pkt->stream_index == is->video_stream && pkt_in_play_range
-                   && !(is->video_st && (is->video_st->disposition & AV_DISPOSITION_ATTACHED_PIC))) {
+                   && !(is->video_st && (is->video_st->disposition & AV_DISPOSITION_ATTACHED_PIC))) { /* /判断视频频packet 是否在播放范围*/
             packet_queue_put(&is->videoq, pkt);
-        } else if (pkt->stream_index == is->subtitle_stream && pkt_in_play_range) {
+        } else if (pkt->stream_index == is->subtitle_stream && pkt_in_play_range) {/*判断字幕packet 是否在播放范围*/
             packet_queue_put(&is->subtitleq, pkt);
         } else {
+            /* 不符合条件丢弃*/
             av_packet_unref(pkt);
         }
 
@@ -3610,9 +3717,13 @@ static int read_thread(void *arg)
         }
 
         if (ffp->packet_buffering) {
+            ///packet_buffering buffer 缓冲中的情况下
+            
             io_tick_counter = SDL_GetTickHR();
             if ((!ffp->first_video_frame_rendered && is->video_st) || (!ffp->first_audio_frame_rendered && is->audio_st)) {
+                ///音频首帧未渲染 ｜｜ 视频首帧未渲染的情况
                 if (abs((int)(io_tick_counter - prev_io_tick_counter)) > FAST_BUFFERING_CHECK_PER_MILLISECONDS) {
+                    ///
                     prev_io_tick_counter = io_tick_counter;
                     ffp->dcc.current_high_water_mark_in_ms = ffp->dcc.first_high_water_mark_in_ms;
                     /// 设置第一次水位 DEFAULT_FIRST_HIGH_WATER_MARK_IN_MS
@@ -3662,10 +3773,13 @@ static VideoState *stream_open(FFPlayer *ffp, const char *filename, AVInputForma
 #endif
 
     /* start video display */
+    /* 初始化视频FrameQueue 并设置size大小3 （VIDEO_PICTURE_QUEUE_SIZE_MIN == 3 ） */
     if (frame_queue_init(&is->pictq, &is->videoq, ffp->pictq_size, 1) < 0)
         goto fail;
+    /* 初始化字幕FrameQueue size 大小16 （SUBPICTURE_QUEUE_SIZE == 16）*/
     if (frame_queue_init(&is->subpq, &is->subtitleq, SUBPICTURE_QUEUE_SIZE, 0) < 0)
         goto fail;
+    /* 初始音频FrameQueue size 大小9 （SAMPLE_QUEUE_SIZE == 9） */
     if (frame_queue_init(&is->sampq, &is->audioq, SAMPLE_QUEUE_SIZE, 1) < 0)
         goto fail;
 
@@ -3688,7 +3802,7 @@ static VideoState *stream_open(FFPlayer *ffp, const char *filename, AVInputForma
         av_log(NULL, AV_LOG_FATAL, "SDL_CreateCond(): %s\n", SDL_GetError());
         ffp->enable_accurate_seek = 0;
     }
-
+    /* 初始化音频时钟Clock、视频时钟Clock、外部时钟Clock*/
     init_clock(&is->vidclk, &is->videoq.serial);
     init_clock(&is->audclk, &is->audioq.serial);
     init_clock(&is->extclk, &is->extclk.serial);
@@ -3707,7 +3821,7 @@ static VideoState *stream_open(FFPlayer *ffp, const char *filename, AVInputForma
     is->accurate_seek_mutex = SDL_CreateMutex();
     ffp->is = is;
     is->pause_req = !ffp->start_on_prepared;
-
+    /* 创建视频刷新线程 及其函数video_refresh_thread*/
     is->video_refresh_tid = SDL_CreateThreadEx(&is->_video_refresh_tid, video_refresh_thread, ffp, "ff_vout");
     if (!is->video_refresh_tid) {
         av_freep(&ffp->is);
@@ -3715,6 +3829,7 @@ static VideoState *stream_open(FFPlayer *ffp, const char *filename, AVInputForma
     }
 
     is->initialized_decoder = 0;
+    /* 创建读取线程 及函数read_thread*/
     is->read_tid = SDL_CreateThreadEx(&is->_read_tid, read_thread, ffp, "ff_read");
     if (!is->read_tid) {
         av_log(NULL, AV_LOG_FATAL, "SDL_CreateThread(): %s\n", SDL_GetError());
@@ -3765,11 +3880,13 @@ static int video_refresh_thread(void *arg)
     FFPlayer *ffp = arg;
     VideoState *is = ffp->is;
     double remaining_time = 0.0;
+    /* 在非中断的情况下*/
     while (!is->abort_request) {
         if (remaining_time > 0.0)
             av_usleep((int)(int64_t)(remaining_time * 1000000.0));
         remaining_time = REFRESH_RATE;
         if (is->show_mode != SHOW_MODE_NONE && (!is->paused || is->force_refresh))
+            /* 刷新视频 并获取等待时间*/
             video_refresh(ffp, &remaining_time);
     }
 
@@ -3875,6 +3992,7 @@ void ffp_global_init()
     ALOGD("ijkmediaplayer version : %s", ijkmp_version());
     /* register all codecs, demux and protocols */
     avcodec_register_all();
+    /* 注册编码器*/
 #if CONFIG_AVDEVICE
     avdevice_register_all();
 #endif
@@ -3882,15 +4000,18 @@ void ffp_global_init()
     avfilter_register_all();
 #endif
     av_register_all();
+    /* 注册ffmpeg 相关复用器/解复用器、以及各种协议*/
 
     ijkav_register_all();
 
     avformat_network_init();
+    /* 注册网络相关协议*/
 
     av_lockmgr_register(lockmgr);
     av_log_set_callback(ffp_log_callback_brief);
 
     av_init_packet(&flush_pkt);
+    /* 初始化刷新AVPacket（用于seek等操作）*/
     flush_pkt.data = (uint8_t *)&flush_pkt;
 
     g_ffmpeg_global_inited = true;
@@ -4581,10 +4702,13 @@ void ffp_toggle_buffering_l(FFPlayer *ffp, int buffering_on)
         is->buffering_on = 1;
         stream_update_pause_l(ffp);
         if (is->seek_req) {
+            /// seek_req 表示是否是 Seek导致的缓冲
             is->seek_buffering = 1;
             ffp_notify_msg2(ffp, FFP_MSG_BUFFERING_START, 1);
+            /// 发送通知，开始缓冲
         } else {
             ffp_notify_msg2(ffp, FFP_MSG_BUFFERING_START, 0);
+            /// 发送通知，开始缓冲
         }
     } else if (!buffering_on && is->buffering_on){
         av_log(ffp, AV_LOG_DEBUG, "ffp_toggle_buffering_l: end\n");
@@ -4593,8 +4717,10 @@ void ffp_toggle_buffering_l(FFPlayer *ffp, int buffering_on)
         if (is->seek_buffering) {
             is->seek_buffering = 0;
             ffp_notify_msg2(ffp, FFP_MSG_BUFFERING_END, 1);
+            /// 发送通知，缓冲结束
         } else {
             ffp_notify_msg2(ffp, FFP_MSG_BUFFERING_END, 0);
+            /// 发送通知、缓冲结束
         }
     }
 }

@@ -290,19 +290,20 @@ typedef NS_ENUM(NSInteger, IJKSDLGLViewApplicationState) {
     if (overlay == nil)
         return _renderer != nil;
 
+    /* 检查render 是否存在，和当前渲染的overlayer 格式是否一致，不一致的情况，重新创建*/
     if (!IJK_GLES2_Renderer_isValid(_renderer) ||
         !IJK_GLES2_Renderer_isFormat(_renderer, overlay->format)) {
-
+        /* 置并释放掉老的_render实例*/
         IJK_GLES2_Renderer_reset(_renderer);
         IJK_GLES2_Renderer_freeP(&_renderer);
-
+        /* 根据overlayer 类型创建 相应的render实例*/
         _renderer = IJK_GLES2_Renderer_create(overlay);
         if (!IJK_GLES2_Renderer_isValid(_renderer))
             return NO;
 
         if (!IJK_GLES2_Renderer_use(_renderer))
             return NO;
-
+        /* /_rendererGravity 参数决定画面的展示模式/ 填充/适应/裁剪填充 的模式*/
         IJK_GLES2_Renderer_setGravity(_renderer, _rendererGravity, _backingWidth, _backingHeight);
     }
 
@@ -500,6 +501,7 @@ typedef NS_ENUM(NSInteger, IJKSDLGLViewApplicationState) {
 - (void)applicationWillEnterForeground
 {
     NSLog(@"IJKSDLGLView:applicationWillEnterForeground: %d", (int)[UIApplication sharedApplication].applicationState);
+    /* 初始化opengGL 上下文及其相关参数*/
     [self setupGLOnce];
     _applicationState = IJKSDLGLViewApplicationForegroundState;
     [self toggleGLPaused:NO];

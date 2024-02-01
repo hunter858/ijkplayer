@@ -52,6 +52,7 @@ static void IJK_GLES2_printProgramInfo(GLuint program)
         free(buf_heap);
 }
 
+/* 重置Render 内的所有参数*/
 void IJK_GLES2_Renderer_reset(IJK_GLES2_Renderer *renderer)
 {
     if (!renderer)
@@ -76,6 +77,7 @@ void IJK_GLES2_Renderer_reset(IJK_GLES2_Renderer *renderer)
     }
 }
 
+/* 释放Render 结构体*/
 void IJK_GLES2_Renderer_free(IJK_GLES2_Renderer *renderer)
 {
     if (!renderer)
@@ -98,6 +100,7 @@ void IJK_GLES2_Renderer_free(IJK_GLES2_Renderer *renderer)
     free(renderer);
 }
 
+/* 释放Render指针*/
 void IJK_GLES2_Renderer_freeP(IJK_GLES2_Renderer **renderer)
 {
     if (!renderer || !*renderer)
@@ -107,6 +110,7 @@ void IJK_GLES2_Renderer_freeP(IJK_GLES2_Renderer **renderer)
     *renderer = NULL;
 }
 
+/* 通过片源着色器创建特定类型Render*/
 IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_base(const char *fragment_shader_source)
 {
     assert(fragment_shader_source);
@@ -151,7 +155,7 @@ fail:
     return NULL;
 }
 
-
+/* 通过overlayer创建Render 的实现方法*/
 IJK_GLES2_Renderer *IJK_GLES2_Renderer_create(SDL_VoutOverlay *overlay)
 {
     if (!overlay)
@@ -183,6 +187,7 @@ IJK_GLES2_Renderer *IJK_GLES2_Renderer_create(SDL_VoutOverlay *overlay)
     return renderer;
 }
 
+/* 验证Render program 程序是否可用*/
 GLboolean IJK_GLES2_Renderer_isValid(IJK_GLES2_Renderer *renderer)
 {
     return renderer && renderer->program ? GL_TRUE : GL_FALSE;
@@ -199,6 +204,7 @@ GLboolean IJK_GLES2_Renderer_isFormat(IJK_GLES2_Renderer *renderer, int format)
 /*
  * Per-Context routine
  */
+/* Render 初始化OpenGL ES 配置*/
 GLboolean IJK_GLES2_Renderer_setupGLES()
 {
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);       IJK_GLES2_checkError_TRACE("glClearColor");
@@ -209,6 +215,7 @@ GLboolean IJK_GLES2_Renderer_setupGLES()
     return GL_TRUE;
 }
 
+/* 顶点数据重置*/
 static void IJK_GLES2_Renderer_Vertices_reset(IJK_GLES2_Renderer *renderer)
 {
     renderer->vertices[0] = -1.0f;
@@ -221,6 +228,7 @@ static void IJK_GLES2_Renderer_Vertices_reset(IJK_GLES2_Renderer *renderer)
     renderer->vertices[7] =  1.0f;
 }
 
+/* 根据ASPECT 配置计算后生成新的顶点数据*/
 static void IJK_GLES2_Renderer_Vertices_apply(IJK_GLES2_Renderer *renderer)
 {
     switch (renderer->gravity) {
@@ -278,6 +286,7 @@ static void IJK_GLES2_Renderer_Vertices_apply(IJK_GLES2_Renderer *renderer)
     renderer->vertices[7] =   nH;
 }
 
+/* 更新定点数据*/
 static void IJK_GLES2_Renderer_Vertices_reloadVertex(IJK_GLES2_Renderer *renderer)
 {
     glVertexAttribPointer(renderer->av4_position, 2, GL_FLOAT, GL_FALSE, 0, renderer->vertices);    IJK_GLES2_checkError_TRACE("glVertexAttribPointer(av2_texcoord)");
@@ -290,6 +299,7 @@ static void IJK_GLES2_Renderer_Vertices_reloadVertex(IJK_GLES2_Renderer *rendere
 #define IJK_GLES2_GRAVITY_RESIZE_ASPECT_FILL    (2) // Preserve aspect ratio; fill layer bounds.
 #define IJK_GLES2_GRAVITY_MAX                   (2)
 
+/* ASPECT 配置方法*/
 GLboolean IJK_GLES2_Renderer_setGravity(IJK_GLES2_Renderer *renderer, int gravity, GLsizei layer_width, GLsizei layer_height)
 {
     if (renderer->gravity != gravity && gravity >= IJK_GLES2_GRAVITY_MIN && gravity <= IJK_GLES2_GRAVITY_MAX)
@@ -307,6 +317,7 @@ GLboolean IJK_GLES2_Renderer_setGravity(IJK_GLES2_Renderer *renderer, int gravit
     return GL_TRUE;
 }
 
+/* 重置纹理坐标*/
 static void IJK_GLES2_Renderer_TexCoords_reset(IJK_GLES2_Renderer *renderer)
 {
     renderer->texcoords[0] = 0.0f;

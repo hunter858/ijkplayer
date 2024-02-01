@@ -389,7 +389,7 @@ void IJKFFIOStatCompleteRegister(void (*cb)(const char *url,
         return;
 
     [self setScreenOn:_keepScreenOnWhilePlaying];
-
+    /* 把播放地址设置给 IjkMediaPlayer 实例*/
     ijkmp_set_data_source(_mediaPlayer, [_urlString UTF8String]);
     ijkmp_set_option(_mediaPlayer, IJKMP_OPT_CATEGORY_FORMAT, "safe", "0"); // for concat demuxer
 
@@ -520,6 +520,7 @@ inline static int getPlayerOption(IJKFFOptionCategory category)
 + (BOOL)checkIfFFmpegVersionMatch:(BOOL)showAlert;
 {
     const char *actualVersion = av_version_info();
+    /* 检查ffmpeg 版本是否匹配*/
     const char *expectVersion = kIJKFFRequiredFFmpegVersion;
     if (0 == strcmp(actualVersion, expectVersion)) {
         return YES;
@@ -1198,6 +1199,7 @@ inline static void fillMetaInternal(NSMutableDictionary *meta, IjkMediaMeta *raw
 
             _loadState = IJKMPMovieLoadStatePlayable | IJKMPMovieLoadStatePlaythroughOK;
             _isSeekBuffering = avmsg->arg1;
+            /// arg1 表示是否是seeking 引发的缓冲
 
             [[NSNotificationCenter defaultCenter]
              postNotificationName:IJKMPMoviePlayerLoadStateDidChangeNotification

@@ -77,10 +77,10 @@
 #define DEFAULT_NEXT_HIGH_WATER_MARK_IN_MS      (1 * 1000)
 #define DEFAULT_LAST_HIGH_WATER_MARK_IN_MS      (5 * 1000)
 
-#define BUFFERING_CHECK_PER_BYTES               (512)
-#define BUFFERING_CHECK_PER_MILLISECONDS        (500)
-#define FAST_BUFFERING_CHECK_PER_MILLISECONDS   (50)
-#define MAX_RETRY_CONVERT_IMAGE                 (3)
+#define BUFFERING_CHECK_PER_BYTES               (512)   //该参数未使用
+#define BUFFERING_CHECK_PER_MILLISECONDS        (500)   //
+#define FAST_BUFFERING_CHECK_PER_MILLISECONDS   (50)    //
+#define MAX_RETRY_CONVERT_IMAGE                 (3)     //
 
 #define MAX_QUEUE_SIZE (15 * 1024 * 1024)
 #define MAX_ACCURATE_SEEK_TIMEOUT (5000)
@@ -158,20 +158,20 @@ typedef struct GetImgInfo {
 } GetImgInfo;
 
 typedef struct MyAVPacketList {
-    AVPacket pkt;
-    struct MyAVPacketList *next;
-    int serial;
+    AVPacket pkt;                   //解封装后的数据
+    struct MyAVPacketList *next;    //下一个节点
+    int serial;                     //播放序列号
 } MyAVPacketList;
 
 typedef struct PacketQueue {
-    MyAVPacketList *first_pkt, *last_pkt;
-    int nb_packets;
-    int size;
-    int64_t duration;
-    int abort_request;
-    int serial;
-    SDL_mutex *mutex;
-    SDL_cond *cond;
+    MyAVPacketList *first_pkt, *last_pkt;   //队列头、队列尾
+    int nb_packets;                         //当前队列元素数量
+    int size;                               //当前队列所有元素的大小总和
+    int64_t duration;                       //队列内的数据可播放时间
+    int abort_request;                      //用户请求退出标识
+    int serial;                             //序列号
+    SDL_mutex *mutex;                       //用于维护PacketQueue的多线程安全
+    SDL_cond *cond;                         //用于读、写线程的相互通知
     MyAVPacketList *recycle_pkt;
     int recycle_count;
     int alloc_count;
@@ -190,56 +190,56 @@ typedef struct PacketQueue {
 #define VIDEO_MAX_FPS_DEFAULT 30
 
 typedef struct AudioParams {
-    int freq;
-    int channels;
-    int64_t channel_layout;
-    enum AVSampleFormat fmt;
-    int frame_size;
-    int bytes_per_sec;
+    int freq;                   //采样率
+    int channels;               //通道数
+    int64_t channel_layout;     //通道布局
+    enum AVSampleFormat fmt;    //音频采样格式（采样深度 + 排列模式）
+    int frame_size;             //一个单元占用的字节数
+    int bytes_per_sec;          //一秒时间的字节数
 } AudioParams;
 
 typedef struct Clock {
-    double pts;           /* clock base */
-    double pts_drift;     /* clock base minus time at which we updated the clock */
-    double last_updated;
-    double speed;
-    int serial;           /* clock is based on a packet with this serial */
-    int paused;
-    int *queue_serial;    /* pointer to the current packet queue serial, used for obsolete clock detection */
+    double pts;                 //当前帧（待播放）显示时间戳
+    double pts_drift;           //当前时钟与当前系统时钟的差值
+    double last_updated;        //最后一根刺更新的系统时钟
+    double speed;               //时钟速度（控制播放速度）
+    int serial;                 //时钟序列号/* clock is based on a packet with this serial */
+    int paused;                 //是否暂停  （==1 表示暂停）
+    int *queue_serial;          /* pointer to the current packet queue serial, used for obsolete clock detection */
 } Clock;
 
 /* Common struct for handling all types of decoded data and allocated render buffers. */
 typedef struct Frame {
-    AVFrame *frame;
-    AVSubtitle sub;
-    int serial;
-    double pts;           /* presentation timestamp for the frame */
-    double duration;      /* estimated duration of the frame */
-    int64_t pos;          /* byte position of the frame in the input file */
+    AVFrame *frame;             //媒体数据帧（音频/视频）
+    AVSubtitle sub;             //用于字幕
+    int serial;                 //播放序列号
+    double pts;                 //展示时间戳，单位s/* presentation timestamp for the frame */
+    double duration;            //该帧持续时间，单位s /* estimated duration of the frame */
+    int64_t pos;                //该帧再文件中的字节位置/* byte position of the frame in the input file */
 #ifdef FFP_MERGE
     SDL_Texture *bmp;
 #else
     SDL_VoutOverlay *bmp;
 #endif
     int allocated;
-    int width;
-    int height;
-    int format;
-    AVRational sar;
-    int uploaded;
+    int width;                  //媒体帧宽
+    int height;                 //媒体帧高
+    int format;                 //媒体类型
+    AVRational sar;             //宽高比（未知情况则为0/1）
+    int uploaded;               //用于记录该帧是否显示过
 } Frame;
 
 typedef struct FrameQueue {
-    Frame queue[FRAME_QUEUE_SIZE];
-    int rindex;
-    int windex;
-    int size;
-    int max_size;
-    int keep_last;
-    int rindex_shown;
-    SDL_mutex *mutex;
-    SDL_cond *cond;
-    PacketQueue *pktq;
+    Frame queue[FRAME_QUEUE_SIZE];  //Frame队列数组
+    int rindex;                 //读索引
+    int windex;                 //写索引
+    int size;                   //当前队列总帧数
+    int max_size;               //可存储的最大帧数
+    int keep_last;              //队列保持最后一针的数据不释放（==1）
+    int rindex_shown;           //初始化为0 ，配合 keep_last =1 使用
+    SDL_mutex *mutex;           //互斥量
+    SDL_cond *cond;             //条件变量
+    PacketQueue *pktq;          //数据包缓冲队列
 } FrameQueue;
 
 enum {
@@ -249,20 +249,20 @@ enum {
 };
 
 typedef struct Decoder {
-    AVPacket pkt;
+    AVPacket pkt;               //当前数据包
     AVPacket pkt_temp;
-    PacketQueue *queue;
-    AVCodecContext *avctx;
-    int pkt_serial;
-    int finished;
-    int packet_pending;
+    PacketQueue *queue;         //数据包队列
+    AVCodecContext *avctx;      //解码上下文
+    int pkt_serial;             //包序列号
+    int finished;               //解码器工作是否完成（==0表示工作中，==1 表示空闲）
+    int packet_pending;         // 是否异常 （==0表示异常，==1 表示正常）
     int bfsc_ret;
     uint8_t *bfsc_data;
 
     SDL_cond *empty_queue_cond;
-    int64_t start_pts;
-    AVRational start_pts_tb;
-    int64_t next_pts;
+    int64_t start_pts;          //初始化stream的 开始时间
+    AVRational start_pts_tb;    //初始化stream 的time_base
+    int64_t next_pts;           //最近一次解码后的frame 的pts（有的frame没有pts，用于推算 pts）
     AVRational next_pts_tb;
     SDL_Thread *decoder_tid;
     SDL_Thread _decoder_tid;
@@ -273,39 +273,40 @@ typedef struct Decoder {
 } Decoder;
 
 typedef struct VideoState {
-    SDL_Thread *read_tid;
+    SDL_Thread *read_tid;       //读线程句柄
     SDL_Thread _read_tid;
-    AVInputFormat *iformat;
-    int abort_request;
-    int force_refresh;
-    int paused;
-    int last_paused;
+    AVInputFormat *iformat;     //demuxer
+    int abort_request;          // ==1 时退出播放
+    int force_refresh;          //==1 时需要立即刷新画面
+    int paused;                 // ==1 表示暂停，==0 表示播放
+    int last_paused;            //暂存 “播放/暂停”状态
     int queue_attachments_req;
-    int seek_req;
-    int seek_flags;
-    int64_t seek_pos;
-    int64_t seek_rel;
+    int seek_req;               // 标识一次seek 操作
+    int seek_flags;             //seek标识，例如AVSEEK_FLAG_BYTE
+    int64_t seek_pos;           //seek的目标位置（位置+增量）
+    int64_t seek_rel;           //本次seek的位置增量
 #ifdef FFP_MERGE
     int read_pause_return;
 #endif
-    AVFormatContext *ic;
-    int realtime;
+    AVFormatContext *ic;        //输入媒体的上下文
+    int realtime;               // ==1 表示是否是实时流
 
-    Clock audclk;
-    Clock vidclk;
-    Clock extclk;
+    Clock audclk;               //音频时钟
+    Clock vidclk;               //视频时钟
+    Clock extclk;               //外部时钟
 
-    FrameQueue pictq;
-    FrameQueue subpq;
-    FrameQueue sampq;
 
-    Decoder auddec;
-    Decoder viddec;
-    Decoder subdec;
+    FrameQueue pictq;           //视频Frame 队列
+    FrameQueue subpq;           //字母Frame 队列
+    FrameQueue sampq;           //音频Frame 队列
 
-    int audio_stream;
+    Decoder auddec;             //音频解码器
+    Decoder viddec;             //视频解码器
+    Decoder subdec;             //字母解码器
 
-    int av_sync_type;
+    int audio_stream;           //音频流索引
+
+    int av_sync_type;           //音视频同步类型
     void *handle;
     double audio_clock;
     int audio_clock_serial;
@@ -313,25 +314,25 @@ typedef struct VideoState {
     double audio_diff_avg_coef;
     double audio_diff_threshold;
     int audio_diff_avg_count;
-    AVStream *audio_st;
-    PacketQueue audioq;
+    AVStream *audio_st;         //音频流
+    PacketQueue audioq;         //音频AVPacket队列
     int audio_hw_buf_size;
-    uint8_t *audio_buf;
-    uint8_t *audio_buf1;
+    uint8_t *audio_buf;         //指向需要重采样的数据
+    uint8_t *audio_buf1;        //指向重采样后的数据
     short *audio_new_buf;  /* for soundtouch buf */
-    unsigned int audio_buf_size; /* in bytes */
-    unsigned int audio_buf1_size;
+    unsigned int audio_buf_size; /* in bytes */ //待播放的一帧音频数据
+    unsigned int audio_buf1_size;   //申请到的音频缓冲区的大小
     unsigned int audio_new_buf_size;
     int audio_buf_index; /* in bytes */
     int audio_write_buf_size;
-    int audio_volume;
-    int muted;
-    struct AudioParams audio_src;
+    int audio_volume;              //音量
+    int muted;                     // 静音表示 ，==1 表示静音，==0 表示非静音
+    struct AudioParams audio_src;  //输入媒体的音频参数
 #if CONFIG_AVFILTER
     struct AudioParams audio_filter_src;
 #endif
-    struct AudioParams audio_tgt;
-    struct SwrContext *swr_ctx;
+    struct AudioParams audio_tgt;  //SDL 支持的输出音频参数
+    struct SwrContext *swr_ctx;    //音频重采样上下文
     int frame_drops_early;
     int frame_drops_late;
     int continuous_frame_drops_early;
@@ -355,25 +356,25 @@ typedef struct VideoState {
 #endif
 
     int subtitle_stream;
-    AVStream *subtitle_st;
-    PacketQueue subtitleq;
+    AVStream *subtitle_st;          //字幕流
+    PacketQueue subtitleq;          //字幕流AVPacket队列
 
-    double frame_timer;
+    double frame_timer;             //记录最后一帧播放的时刻
     double frame_last_returned_time;
     double frame_last_filter_delay;
-    int video_stream;
-    AVStream *video_st;
-    PacketQueue videoq;
-    double max_frame_duration;      // maximum duration of a frame - above this, we consider the jump a timestamp discontinuity
-    struct SwsContext *img_convert_ctx;
+    int video_stream;               //视频流索引
+    AVStream *video_st;             //视频流Stream
+    PacketQueue videoq;             //视频AVPacket队列
+    double max_frame_duration;      //一帧最大间隔// maximum duration of a frame - above this, we consider the jump a timestamp discontinuity
+    struct SwsContext *img_convert_ctx;//视频尺寸转换上下文
 #ifdef FFP_SUB
     struct SwsContext *sub_convert_ctx;
 #endif
-    int eof;
+    int eof;                        //是否读取结束标识
 
-    char *filename;
-    int width, height, xleft, ytop;
-    int step;
+    char *filename;                 //媒体文件名
+    int width, height, xleft, ytop; //宽、高、x起始坐标，y起始坐标
+    int step;                       //==1 步进播放模式、 ==0 其他模式
 
 #if CONFIG_AVFILTER
     int vfilter_idx;
@@ -386,14 +387,14 @@ typedef struct VideoState {
 
     int last_video_stream, last_audio_stream, last_subtitle_stream;
 
-    SDL_cond *continue_read_thread;
+    SDL_cond *continue_read_thread;//当队列数据满后休眠，可通过condition 唤起读线程
 
     /* extra fields */
     SDL_mutex  *play_mutex; // only guard state, do not block any long operation
     SDL_Thread *video_refresh_tid;
     SDL_Thread _video_refresh_tid;
 
-    int buffering_on;
+    int buffering_on;   //标记是否正在缓冲中
     int pause_req;
 
     int dropping_frame;
