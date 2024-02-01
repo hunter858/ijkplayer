@@ -3517,6 +3517,7 @@ static int read_thread(void *arg)
             int pb_eof = 0;
             int pb_error = 0;
             if ((ret == AVERROR_EOF || avio_feof(ic->pb)) && !is->eof) {
+                // 到了文件的末尾
                 ffp_check_buffering_l(ffp);
                 pb_eof = 1;
                 // check error later
@@ -3531,6 +3532,7 @@ static int read_thread(void *arg)
             }
 
             if (pb_eof) {
+                // 到了文件末尾，清空队列，put nullPacket
                 if (is->video_stream >= 0)
                     packet_queue_put_nullpacket(&is->videoq, is->video_stream);
                 if (is->audio_stream >= 0)
@@ -3540,6 +3542,7 @@ static int read_thread(void *arg)
                 is->eof = 1;
             }
             if (pb_error) {
+                // 出错，清空队列，put nullPacket
                 if (is->video_stream >= 0)
                     packet_queue_put_nullpacket(&is->videoq, is->video_stream);
                 if (is->audio_stream >= 0)
@@ -3555,6 +3558,7 @@ static int read_thread(void *arg)
             }
             if (is->eof) {
                 ffp_toggle_buffering(ffp, 0);
+                ///到了文件尾部，停止缓冲
                 SDL_Delay(100);
             }
             SDL_LockMutex(wait_mutex);
@@ -3611,6 +3615,7 @@ static int read_thread(void *arg)
                 if (abs((int)(io_tick_counter - prev_io_tick_counter)) > FAST_BUFFERING_CHECK_PER_MILLISECONDS) {
                     prev_io_tick_counter = io_tick_counter;
                     ffp->dcc.current_high_water_mark_in_ms = ffp->dcc.first_high_water_mark_in_ms;
+                    /// 设置第一次水位 DEFAULT_FIRST_HIGH_WATER_MARK_IN_MS
                     ffp_check_buffering_l(ffp);
                 }
             } else {
@@ -4318,6 +4323,7 @@ int ffp_start_from_l(FFPlayer *ffp, long msec)
 
     ffp->auto_resume = 1;
     ffp_toggle_buffering(ffp, 1);
+    ///开始缓冲
     ffp_seek_to_l(ffp, msec);
     return 0;
 }
@@ -4639,13 +4645,14 @@ void ffp_check_buffering_l(FFPlayer *ffp)
     int buf_size_percent      = -1;
     int buf_time_percent      = -1;
     int hwm_in_bytes          = ffp->dcc.high_water_mark_in_bytes;
-    int need_start_buffering  = 0;
+    int need_start_buffering  = 0;  //需要开始缓冲状态
     int audio_time_base_valid = 0;
     int video_time_base_valid = 0;
     int64_t buf_time_position = -1;
 
     if(is->audio_st)
         audio_time_base_valid = is->audio_st->time_base.den > 0 && is->audio_st->time_base.num > 0;
+        //音频time_base 可用
     if(is->video_st)
         video_time_base_valid = is->video_st->time_base.den > 0 && is->video_st->time_base.num > 0;
 
@@ -4678,6 +4685,7 @@ void ffp_check_buffering_l(FFPlayer *ffp)
 
         if (video_cached_duration > 0 && audio_cached_duration > 0) {
             cached_duration_in_ms = (int)IJKMIN(video_cached_duration, audio_cached_duration);
+            ///缓存时长 音频/视频，取最短的那个
         } else if (video_cached_duration > 0) {
             cached_duration_in_ms = (int)video_cached_duration;
         } else if (audio_cached_duration > 0) {
@@ -4686,9 +4694,11 @@ void ffp_check_buffering_l(FFPlayer *ffp)
 
         if (cached_duration_in_ms >= 0) {
             buf_time_position = ffp_get_current_position_l(ffp) + cached_duration_in_ms;
+            /// buffer 时间位置
             ffp->playable_duration_ms = buf_time_position;
 
             buf_time_percent = (int)av_rescale(cached_duration_in_ms, 1005, hwm_in_ms * 10);
+            ///缓冲和缓冲水位 的百分比
 #ifdef FFP_SHOW_DEMUX_CACHE
             av_log(ffp, AV_LOG_DEBUG, "time cache=%%%d (%d/%d)\n", buf_time_percent, cached_duration_in_ms, hwm_in_ms);
 #endif
@@ -4716,6 +4726,7 @@ void ffp_check_buffering_l(FFPlayer *ffp)
             need_start_buffering = 1;
         buf_percent = buf_time_percent;
     } else {
+        /// 第一次播放，需要开始缓存
         if (buf_size_percent >= 100)
             need_start_buffering = 1;
         buf_percent = buf_size_percent;
@@ -4723,6 +4734,7 @@ void ffp_check_buffering_l(FFPlayer *ffp)
 
     if (buf_time_percent >= 0 && buf_size_percent >= 0) {
         buf_percent = FFMIN(buf_time_percent, buf_size_percent);
+        ///buffer time 和buffer size 取最小，表示当前缓冲百分比
     }
     if (buf_percent) {
 #ifdef FFP_SHOW_BUF_POS
@@ -4732,21 +4744,28 @@ void ffp_check_buffering_l(FFPlayer *ffp)
     }
 
     if (need_start_buffering) {
+        ///需要开启缓冲
         if (hwm_in_ms < ffp->dcc.next_high_water_mark_in_ms) {
+            /// 默认是100ms
             hwm_in_ms = ffp->dcc.next_high_water_mark_in_ms;
         } else {
             hwm_in_ms *= 2;
+            ///  <1000ms 当前情况下， 100 -> 200-> 400-> 800 ->1000 
         }
 
         if (hwm_in_ms > ffp->dcc.last_high_water_mark_in_ms)
             hwm_in_ms = ffp->dcc.last_high_water_mark_in_ms;
+            ///超过设置的最大水位，则水位设置是5000ms
 
         ffp->dcc.current_high_water_mark_in_ms = hwm_in_ms;
 
         if (is->buffer_indicator_queue && is->buffer_indicator_queue->nb_packets > 0) {
+            /// 
             if (   (is->audioq.nb_packets >= MIN_MIN_FRAMES || is->audio_stream < 0 || is->audioq.abort_request)
                 && (is->videoq.nb_packets >= MIN_MIN_FRAMES || is->video_stream < 0 || is->videoq.abort_request)) {
+                    /// 音频/视频 packet 超过 MIN_MIN_FRAMES 停止缓冲
                 ffp_toggle_buffering(ffp, 0);
+                /// 停止缓冲
             }
         }
     }
@@ -4926,7 +4945,7 @@ int64_t ffp_get_property_int64(FFPlayer *ffp, int id, int64_t default_value)
         case FFP_PROP_INT64_SELECTED_AUDIO_STREAM:
             if (!ffp || !ffp->is)
                 return default_value;
-            return ffp->is->audio_stream;
+            return ffp->is->audio_stream;  
         case FFP_PROP_INT64_SELECTED_TIMEDTEXT_STREAM:
             if (!ffp || !ffp->is)
                 return default_value;
