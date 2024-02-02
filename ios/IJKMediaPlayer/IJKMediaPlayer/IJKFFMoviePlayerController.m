@@ -1061,11 +1061,12 @@ inline static void fillMetaInternal(NSMutableDictionary *meta, IjkMediaMeta *raw
             }
 
             IjkMediaMeta *rawMeta = ijkmp_get_meta_l(_mediaPlayer);
+            /* 取播放器数据rawMeta*/
             if (rawMeta) {
                 ijkmeta_lock(rawMeta);
 
                 NSMutableDictionary *newMediaMeta = [[NSMutableDictionary alloc] init];
-
+                /* 把播放器数据 rawMeta 取Key IJKM_KEY_FORMAT 的value 放入newMediaMeta*/
                 fillMetaInternal(newMediaMeta, rawMeta, IJKM_KEY_FORMAT, nil);
                 fillMetaInternal(newMediaMeta, rawMeta, IJKM_KEY_DURATION_US, nil);
                 fillMetaInternal(newMediaMeta, rawMeta, IJKM_KEY_START_US, nil);

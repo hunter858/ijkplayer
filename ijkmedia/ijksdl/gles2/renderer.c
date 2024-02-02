@@ -193,6 +193,7 @@ GLboolean IJK_GLES2_Renderer_isValid(IJK_GLES2_Renderer *renderer)
     return renderer && renderer->program ? GL_TRUE : GL_FALSE;
 }
 
+/* 检查当前render 的格式 和需要display的视频帧格式是不是一致*/
 GLboolean IJK_GLES2_Renderer_isFormat(IJK_GLES2_Renderer *renderer, int format)
 {
     if (!IJK_GLES2_Renderer_isValid(renderer))
@@ -207,9 +208,12 @@ GLboolean IJK_GLES2_Renderer_isFormat(IJK_GLES2_Renderer *renderer, int format)
 /* Render 初始化OpenGL ES 配置*/
 GLboolean IJK_GLES2_Renderer_setupGLES()
 {
+    /* 清除颜色状态*/
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);       IJK_GLES2_checkError_TRACE("glClearColor");
+    /* 启用剔除功能（背面不可见） */
     glEnable(GL_CULL_FACE);                     IJK_GLES2_checkError_TRACE("glEnable(GL_CULL_FACE)");
     glCullFace(GL_BACK);                        IJK_GLES2_checkError_TRACE("glCullFace");
+    /* 关闭深度测试*/
     glDisable(GL_DEPTH_TEST);
 
     return GL_TRUE;
@@ -286,7 +290,7 @@ static void IJK_GLES2_Renderer_Vertices_apply(IJK_GLES2_Renderer *renderer)
     renderer->vertices[7] =   nH;
 }
 
-/* 更新定点数据*/
+/* 更新顶点数据*/
 static void IJK_GLES2_Renderer_Vertices_reloadVertex(IJK_GLES2_Renderer *renderer)
 {
     glVertexAttribPointer(renderer->av4_position, 2, GL_FLOAT, GL_FALSE, 0, renderer->vertices);    IJK_GLES2_checkError_TRACE("glVertexAttribPointer(av2_texcoord)");
@@ -317,7 +321,7 @@ GLboolean IJK_GLES2_Renderer_setGravity(IJK_GLES2_Renderer *renderer, int gravit
     return GL_TRUE;
 }
 
-/* 重置纹理坐标*/
+/* 重置纹理坐标 8个数据，4个顶点，（0，1），（1，1）（0，0）（1，0）*/
 static void IJK_GLES2_Renderer_TexCoords_reset(IJK_GLES2_Renderer *renderer)
 {
     renderer->texcoords[0] = 0.0f;

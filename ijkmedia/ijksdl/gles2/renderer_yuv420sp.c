@@ -104,6 +104,7 @@ static GLboolean yuv420sp_uploadTexture(IJK_GLES2_Renderer *renderer, SDL_VoutOv
 
 IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_yuv420sp()
 {
+    /* 创建YUV420sp类型 render 管理OpenGL的绘制*/
     IJK_GLES2_Renderer *renderer = IJK_GLES2_Renderer_create_base(IJK_GLES2_getFragmentShader_yuv420sp());
     if (!renderer)
         goto fail;

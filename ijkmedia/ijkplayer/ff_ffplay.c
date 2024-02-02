@@ -906,11 +906,12 @@ static void video_image_display2(FFPlayer *ffp)
     VideoState *is = ffp->is;
     Frame *vp;
     Frame *sp = NULL;
-
+    /* 获取当前要绘制的图像*/
     vp = frame_queue_peek_last(&is->pictq);
 
     if (vp->bmp) {
         if (is->subtitle_st) {
+            /* 有字幕流情况*/
             if (frame_queue_nb_remaining(&is->subpq) > 0) {
                 sp = frame_queue_peek(&is->subpq);
 
@@ -1184,12 +1185,25 @@ static double get_master_clock(VideoState *is)
     return val;
 }
 
+/* 根据当前音视频同步类型，进行播放速度设置*/
 static void check_external_clock_speed(VideoState *is) {
    if ((is->video_stream >= 0 && is->videoq.nb_packets <= EXTERNAL_CLOCK_MIN_FRAMES) ||
        (is->audio_stream >= 0 && is->audioq.nb_packets <= EXTERNAL_CLOCK_MIN_FRAMES)) {
+        /*
+         音频存在 && 音频队列的packet 小于 EXTERNAL_CLOCK_MIN_FRAMES （设置播放速度变慢）
+         视频存在 && 视频队列的packet 小于 EXTERNAL_CLOCK_MIN_FRAMES （设置播放速度变慢）
+         （每次调整 EXTERNAL_CLOCK_SPEED_STEP == 0.001）
+         */
+       
        set_clock_speed(&is->extclk, FFMAX(EXTERNAL_CLOCK_SPEED_MIN, is->extclk.speed - EXTERNAL_CLOCK_SPEED_STEP));
    } else if ((is->video_stream < 0 || is->videoq.nb_packets > EXTERNAL_CLOCK_MAX_FRAMES) &&
               (is->audio_stream < 0 || is->audioq.nb_packets > EXTERNAL_CLOCK_MAX_FRAMES)) {
+       /*
+        当音频队列的packet 大于 EXTERNAL_CLOCK_MAX_FRAMES
+        或
+        当视频队列的packet 大于 EXTERNAL_CLOCK_MAX_FRAMES
+        （设置播放速度变快）（每次调整 EXTERNAL_CLOCK_SPEED_STEP == 0.001）
+        */
        set_clock_speed(&is->extclk, FFMIN(EXTERNAL_CLOCK_SPEED_MAX, is->extclk.speed + EXTERNAL_CLOCK_SPEED_STEP));
    } else {
        double speed = is->extclk.speed;
@@ -1350,6 +1364,10 @@ static void video_refresh(FFPlayer *opaque, double *remaining_time)
     Frame *sp, *sp2;
 
     if (!is->paused && get_master_sync_type(is) == AV_SYNC_EXTERNAL_CLOCK && is->realtime)
+        /* !is->paused 非暂停情况
+         AV_SYNC_EXTERNAL_CLOCK 使用外部时钟同步的情况
+         is->realtime 是实时流的情况
+         */
         check_external_clock_speed(is);
 
     if (!ffp->display_disable && is->show_mode != SHOW_MODE_VIDEO && is->audio_st) {
@@ -1363,7 +1381,7 @@ static void video_refresh(FFPlayer *opaque, double *remaining_time)
         *remaining_time = FFMIN(*remaining_time, is->last_vis_time + ffp->rdftspeed - time);
     }
     
-    /*判断视频流存在*/
+    /* 判断视频流存在*/
     if (is->video_st) {
 retry:
         if (frame_queue_nb_remaining(&is->pictq) == 0) {
@@ -1372,6 +1390,7 @@ retry:
         } else {
             double last_duration, duration, delay;
             Frame *vp, *lastvp;
+            /* vp当前帧 和 lastvp上一帧；*/
 
             /* dequeue the picture */
             /* 获取上一帧*/
@@ -1385,7 +1404,7 @@ retry:
             }
 
             if (lastvp->serial != vp->serial)
-                /*  当seek或者快进、快退的情况重新赋值 frame_time 时间*/
+                /* 当seek或者快进、快退的情况重新赋值 frame_time 时间*/
                 is->frame_timer = av_gettime_relative() / 1000000.0;
 
             if (is->paused)
@@ -1578,6 +1597,11 @@ static int queue_picture(FFPlayer *ffp, AVFrame *src_frame, double pts, double d
     int64_t deviation3 = 0;
 
     if (ffp->enable_accurate_seek && is->video_accurate_seek_req && !is->seek_req) {
+        /*
+         开启精准seek enable_accurate_seek
+         有精准seek的请求 video_accurate_seek_req
+         非seek操作
+         */
         if (!isnan(pts)) {
             video_seek_pos = is->seek_pos;
             is->accurate_seek_vframe_pts = pts * 1000 * 1000;
@@ -3112,6 +3136,7 @@ static int decode_interrupt_cb(void *ctx)
     return is->abort_request;
 }
 
+    /* 检查 PacketQueue是否有足够的packet*/
 static int stream_has_enough_packets(AVStream *st, int stream_id, PacketQueue *queue, int min_frames) {
     return stream_id < 0 ||
            queue->abort_request ||
@@ -3560,9 +3585,9 @@ static int read_thread(void *arg)
 #else
               (is->audioq.size + is->videoq.size + is->subtitleq.size > ffp->dcc.max_buffer_size
 #endif
-            || (   stream_has_enough_packets(is->audio_st, is->audio_stream, &is->audioq, MIN_FRAMES)
-                && stream_has_enough_packets(is->video_st, is->video_stream, &is->videoq, MIN_FRAMES)
-                && stream_has_enough_packets(is->subtitle_st, is->subtitle_stream, &is->subtitleq, MIN_FRAMES)))) {
+            || (   stream_has_enough_packets(is->audio_st, is->audio_stream, &is->audioq, MIN_FRAMES)   /*音频队列是否有足够数据 MIN_FRAMES*/
+                && stream_has_enough_packets(is->video_st, is->video_stream, &is->videoq, MIN_FRAMES)   /*视频队列是否有足够数据 MIN_FRAMES*/
+                && stream_has_enough_packets(is->subtitle_st, is->subtitle_stream, &is->subtitleq, MIN_FRAMES)))) { /*字幕队列是否有足够数据 MIN_FRAMES*/
             if (!is->eof) {
                 ffp_toggle_buffering(ffp, 0);
             }

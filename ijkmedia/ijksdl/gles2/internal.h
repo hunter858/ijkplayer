@@ -83,22 +83,22 @@ typedef struct IJK_GLES_Matrix
 } IJK_GLES_Matrix;
 void IJK_GLES2_loadOrtho(IJK_GLES_Matrix *matrix, GLfloat left, GLfloat right, GLfloat bottom, GLfloat top, GLfloat near, GLfloat far);
 
-const char *IJK_GLES2_getVertexShader_default();
-const char *IJK_GLES2_getFragmentShader_yuv420p();
-const char *IJK_GLES2_getFragmentShader_yuv444p10le();
-const char *IJK_GLES2_getFragmentShader_yuv420sp();
-const char *IJK_GLES2_getFragmentShader_rgb();
+const char *IJK_GLES2_getVertexShader_default();                //获取顶点着色器 （通用）
+const char *IJK_GLES2_getFragmentShader_yuv420p();              //yuv420p类型片源着色器
+const char *IJK_GLES2_getFragmentShader_yuv444p10le();          //yuv444p10le类型片源着色器(无损编码HDR类型的一种)
+const char *IJK_GLES2_getFragmentShader_yuv420sp();             //yuv420sp类型片源着色器
+const char *IJK_GLES2_getFragmentShader_rgb();                  //rgb类型片源着色器
 
-const GLfloat *IJK_GLES2_getColorMatrix_bt709();
-const GLfloat *IJK_GLES2_getColorMatrix_bt601();
+const GLfloat *IJK_GLES2_getColorMatrix_bt709();                //高清电视（High Definition Television）和广播标准HDTV709
+const GLfloat *IJK_GLES2_getColorMatrix_bt601();                //SDTV（Standard Definition Television）BT601-625
 
-IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_base(const char *fragment_shader_source);
-IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_yuv420p();
-IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_yuv444p10le();
-IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_yuv420sp();
-IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_yuv420sp_vtb(SDL_VoutOverlay *overlay);
-IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_rgb565();
-IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_rgb888();
-IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_rgbx8888();
+IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_base(const char *fragment_shader_source);  //通过片源着色器创建特定类型Render
+IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_yuv420p();                                 //yuv420p
+IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_yuv444p10le();                             //yuv444p10le
+IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_yuv420sp();                                //yuv420sp
+IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_yuv420sp_vtb(SDL_VoutOverlay *overlay);    //yuv420sp_vtb
+IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_rgb565();                                  //rgb565
+IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_rgb888();                                  //rgb888
+IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_rgbx8888();                                //rgbx8888
 
 #endif

@@ -28,41 +28,41 @@
 #include <stdlib.h>
 
 // media meta
-#define IJKM_KEY_FORMAT         "format"
-#define IJKM_KEY_DURATION_US    "duration_us"
-#define IJKM_KEY_START_US       "start_us"
-#define IJKM_KEY_BITRATE        "bitrate"
-#define IJKM_KEY_VIDEO_STREAM   "video"
-#define IJKM_KEY_AUDIO_STREAM   "audio"
-#define IJKM_KEY_TIMEDTEXT_STREAM "timedtext"
+#define IJKM_KEY_FORMAT         "format"                            //媒体MiMe类型
+#define IJKM_KEY_DURATION_US    "duration_us"                       //时长
+#define IJKM_KEY_START_US       "start_us"                          //起始时间
+#define IJKM_KEY_BITRATE        "bitrate"                           //码率
+#define IJKM_KEY_VIDEO_STREAM   "video"                             //视频流信息
+#define IJKM_KEY_AUDIO_STREAM   "audio"                             //音频流信息
+#define IJKM_KEY_TIMEDTEXT_STREAM "timedtext"                       //字幕流信息
 
 // stream meta
-#define IJKM_KEY_TYPE           "type"
-#define IJKM_VAL_TYPE__VIDEO    "video"
-#define IJKM_VAL_TYPE__AUDIO    "audio"
-#define IJKM_VAL_TYPE__TIMEDTEXT "timedtext"
-#define IJKM_VAL_TYPE__UNKNOWN  "unknown"
-#define IJKM_KEY_LANGUAGE       "language"
+#define IJKM_KEY_TYPE           "type"                              //stream类型
+#define IJKM_VAL_TYPE__VIDEO    "video"                             //视频
+#define IJKM_VAL_TYPE__AUDIO    "audio"                             //音频
+#define IJKM_VAL_TYPE__TIMEDTEXT "timedtext"                        //字幕
+#define IJKM_VAL_TYPE__UNKNOWN  "unknown"                           //未知
+#define IJKM_KEY_LANGUAGE       "language"                          //媒体语言
 
-#define IJKM_KEY_CODEC_NAME         "codec_name"
-#define IJKM_KEY_CODEC_PROFILE      "codec_profile"
-#define IJKM_KEY_CODEC_LEVEL        "codec_level"
-#define IJKM_KEY_CODEC_LONG_NAME    "codec_long_name"
-#define IJKM_KEY_CODEC_PIXEL_FORMAT "codec_pixel_format"
-#define IJKM_KEY_CODEC_PROFILE_ID   "codec_profile_id"
+#define IJKM_KEY_CODEC_NAME         "codec_name"                    //编码名称
+#define IJKM_KEY_CODEC_PROFILE      "codec_profile"                 //profile名称
+#define IJKM_KEY_CODEC_LEVEL        "codec_level"                   //编码level
+#define IJKM_KEY_CODEC_LONG_NAME    "codec_long_name"               //编码器完整名称
+#define IJKM_KEY_CODEC_PIXEL_FORMAT "codec_pixel_format"            //视频帧格式
+#define IJKM_KEY_CODEC_PROFILE_ID   "codec_profile_id"              //profile ID
 
 // stream: video
-#define IJKM_KEY_WIDTH          "width"
-#define IJKM_KEY_HEIGHT         "height"
-#define IJKM_KEY_FPS_NUM        "fps_num"
-#define IJKM_KEY_FPS_DEN        "fps_den"
-#define IJKM_KEY_TBR_NUM        "tbr_num"
-#define IJKM_KEY_TBR_DEN        "tbr_den"
-#define IJKM_KEY_SAR_NUM        "sar_num"
-#define IJKM_KEY_SAR_DEN        "sar_den"
+#define IJKM_KEY_WIDTH          "width"                             //解码器获得的视频宽
+#define IJKM_KEY_HEIGHT         "height"                            //解码器获得的视频高
+#define IJKM_KEY_FPS_NUM        "fps_num"                           //FPS --分子
+#define IJKM_KEY_FPS_DEN        "fps_den"                           //FPS --分母
+#define IJKM_KEY_TBR_NUM        "tbr_num"                           //平均帧率 --分子
+#define IJKM_KEY_TBR_DEN        "tbr_den"                           //平均帧率 --分子
+#define IJKM_KEY_SAR_NUM        "sar_num"                           //视频帧宽高比 --分子
+#define IJKM_KEY_SAR_DEN        "sar_den"                           //视频帧宽高比 --分母
 // stream: audio
-#define IJKM_KEY_SAMPLE_RATE    "sample_rate"
-#define IJKM_KEY_CHANNEL_LAYOUT "channel_layout"
+#define IJKM_KEY_SAMPLE_RATE    "sample_rate"                       //音频采样率
+#define IJKM_KEY_CHANNEL_LAYOUT "channel_layout"                    //音频声道排列方式（stereo、mono等）
 
 // reserved for user
 #define IJKM_KEY_STREAMS        "streams"

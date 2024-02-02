@@ -115,14 +115,20 @@ typedef NS_ENUM(NSInteger, IJKSDLGLViewApplicationState) {
 }
 
 - (BOOL)setupEAGLContext:(EAGLContext *)context
-{
+{   /* 创建1个frameBuffer*/
     glGenFramebuffers(1, &_framebuffer);
+    /* 创建1个renderBuffer*/
     glGenRenderbuffers(1, &_renderbuffer);
+    /* 绑定frameBuffer*/
     glBindFramebuffer(GL_FRAMEBUFFER, _framebuffer);
+    /* 绑定renderBuffer*/
     glBindRenderbuffer(GL_RENDERBUFFER, _renderbuffer);
     [_context renderbufferStorage:GL_RENDERBUFFER fromDrawable:(CAEAGLLayer*)self.layer];
+    /* 获取渲染区域的宽*/
     glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH, &_backingWidth);
+    /* 获取渲染区域的高*/
     glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &_backingHeight);
+    /* 将renderbuffer 的内容附加到frameBuffer上*/
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, _renderbuffer);
 
     GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
@@ -152,17 +158,21 @@ typedef NS_ENUM(NSInteger, IJKSDLGLViewApplicationState) {
 
     CAEAGLLayer *eaglLayer = (CAEAGLLayer*) self.layer;
     eaglLayer.opaque = YES;
+    /* 默认透明，设置成不透明*/
     eaglLayer.drawableProperties = [NSDictionary dictionaryWithObjectsAndKeys:
                                     [NSNumber numberWithBool:NO], kEAGLDrawablePropertyRetainedBacking,
                                     kEAGLColorFormatRGBA8, kEAGLDrawablePropertyColorFormat,
                                     nil];
-
+    /*
+    kEAGLDrawablePropertyRetainedBacking表示绘图表面显示后，是否保留其内容。
+    kEAGLColorFormatRGBA8：32位RGBA的颜色，4*8=32位
+     */
     _scaleFactor = [[UIScreen mainScreen] scale];
     if (_scaleFactor < 0.1f)
         _scaleFactor = 1.0f;
 
     [eaglLayer setContentsScale:_scaleFactor];
-
+    /* 创建EAGL上下文*/
     _context = [[EAGLContext alloc] initWithAPI:kEAGLRenderingAPIOpenGLES2];
     if (_context == nil) {
         NSLog(@"failed to setup EAGLContext\n");
@@ -170,10 +180,12 @@ typedef NS_ENUM(NSInteger, IJKSDLGLViewApplicationState) {
     }
 
     EAGLContext *prevContext = [EAGLContext currentContext];
+    /* 创建EAGL上下文*/
     [EAGLContext setCurrentContext:_context];
 
     _didSetupGL = NO;
     if ([self setupEAGLContext:_context]) {
+        /* 创建EAGL上下文成功 标记状态*/
         NSLog(@"OK setup GL\n");
         _didSetupGL = YES;
     }
@@ -195,6 +207,8 @@ typedef NS_ENUM(NSInteger, IJKSDLGLViewApplicationState) {
     return didSetupGL;
 }
 
+/* 根据应用的状态决定是否绘制图像
+ app在前台 和Active 的状态*/
 - (BOOL)isApplicationActive
 {
     switch (_applicationState) {
@@ -227,12 +241,13 @@ typedef NS_ENUM(NSInteger, IJKSDLGLViewApplicationState) {
     
     IJK_GLES2_Renderer_reset(_renderer);
     IJK_GLES2_Renderer_freeP(&_renderer);
-
+    
+    /* 释放frameBuffer*/
     if (_framebuffer) {
         glDeleteFramebuffers(1, &_framebuffer);
         _framebuffer = 0;
     }
-
+    /* 释放renderbuffer*/
     if (_renderbuffer) {
         glDeleteRenderbuffers(1, &_renderbuffer);
         _renderbuffer = 0;
@@ -243,7 +258,7 @@ typedef NS_ENUM(NSInteger, IJKSDLGLViewApplicationState) {
     [EAGLContext setCurrentContext:prevContext];
 
     _context = nil;
-
+    /* 移除监听*/
     [self unregisterApplicationObservers];
 
     [self unlockGLActive];
@@ -264,6 +279,7 @@ typedef NS_ENUM(NSInteger, IJKSDLGLViewApplicationState) {
     [self invalidateRenderBuffer];
 }
 
+/* 图像展示模式设置*/
 - (void)setContentMode:(UIViewContentMode)contentMode
 {
     [super setContentMode:contentMode];
@@ -310,6 +326,8 @@ typedef NS_ENUM(NSInteger, IJKSDLGLViewApplicationState) {
     return YES;
 }
 
+
+/* 布局/比例/模式 发生变化的时候，当前renderBuffer设置无效*/
 - (void)invalidateRenderBuffer
 {
     NSLog(@"invalidateRenderBuffer\n");
@@ -364,6 +382,7 @@ typedef NS_ENUM(NSInteger, IJKSDLGLViewApplicationState) {
 - (void)displayInternal: (SDL_VoutOverlay *) overlay
 {
     if (![self setupRenderer:overlay]) {
+        /* 初始化EAGL 环境配置*/
         if (!overlay && !_renderer) {
             NSLog(@"IJKSDLGLView: setupDisplay not ready\n");
         } else {
