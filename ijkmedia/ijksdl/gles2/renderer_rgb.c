@@ -24,14 +24,16 @@
 static GLboolean rgb_use(IJK_GLES2_Renderer *renderer)
 {
     ALOGI("use render rgb\n");
+    /* 控制的是所读取数据的对齐方式，默认4字节对齐*/
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-
+    /* 使用programe*/
     glUseProgram(renderer->program);            IJK_GLES2_checkError_TRACE("glUseProgram");
-
+    /* RGB类型只需要一个平面（YUV在片元着色器转RGB显示）*/
     if (0 == renderer->plane_textures[0])
         glGenTextures(1, renderer->plane_textures);
-
+    /* 激活相应的纹理，并设置参数*/
     for (int i = 0; i < 1; ++i) {
+        
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, renderer->plane_textures[i]);
 
@@ -39,7 +41,7 @@ static GLboolean rgb_use(IJK_GLES2_Renderer *renderer)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
+        /* 将纹理单元索引传递给着色器中的纹理采样器*/
         glUniform1i(renderer->us2_sampler[i], i);
     }
 
@@ -98,6 +100,7 @@ IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_rgb565()
     if (!renderer)
         goto fail;
 
+    /* 获取着色器程序 us2_SamplerX 的位置*/
     renderer->us2_sampler[0] = glGetUniformLocation(renderer->program, "us2_SamplerX"); IJK_GLES2_checkError_TRACE("glGetUniformLocation(us2_SamplerX)");
 
     renderer->func_use            = rgb_use;

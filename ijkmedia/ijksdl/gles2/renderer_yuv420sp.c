@@ -25,16 +25,19 @@
 #include "ijksdl_vout_overlay_videotoolbox.h"
 #endif
 
+/* yuv420sp 的格式是YYYYYYYY uv uv*/
 static GLboolean yuv420sp_use(IJK_GLES2_Renderer *renderer)
 {
     ALOGI("use render yuv420sp\n");
+    /* 控制的是所读取数据的对齐方式，默认4字节对齐*/
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-
+    /* 使用program*/
     glUseProgram(renderer->program);            IJK_GLES2_checkError_TRACE("glUseProgram");
-
+    /* 纹理不存在的情况创建2个纹理（YUV420sp 2个plan uv交叉存储）*/
     if (0 == renderer->plane_textures[0])
         glGenTextures(2, renderer->plane_textures);
 
+    /* 激活纹理 和 纹理对象绑定到激活的纹理单元上 */
     for (int i = 0; i < 2; ++i) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, renderer->plane_textures[i]);
@@ -43,10 +46,10 @@ static GLboolean yuv420sp_use(IJK_GLES2_Renderer *renderer)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
+        /* 将纹理单元索引传递给着色器中的纹理采样器*/
         glUniform1i(renderer->us2_sampler[i], i);
     }
-
+    /* 色彩空间设置 BT709*/
     glUniformMatrix3fv(renderer->um3_color_conversion, 1, GL_FALSE, IJK_GLES2_getColorMatrix_bt709());
 
     return GL_TRUE;

@@ -35,14 +35,16 @@ typedef struct IJK_GLES2_Renderer_Opaque
 static GLboolean yuv420sp_vtb_use(IJK_GLES2_Renderer *renderer)
 {
     ALOGI("use render yuv420sp_vtb\n");
+    /* 控制的是所读取数据的对齐方式，默认4字节对齐*/
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-
+    /* 使用programe*/
     glUseProgram(renderer->program);            IJK_GLES2_checkError_TRACE("glUseProgram");
 
     for (int i = 0; i < 2; ++i) {
+        /* 将纹理单元索引传递给着色器中的纹理采样器*/
         glUniform1i(renderer->us2_sampler[i], i);
     }
-
+    /* 设置色彩空间bt709*/
     glUniformMatrix3fv(renderer->um3_color_conversion, 1, GL_FALSE, IJK_GLES2_getColorMatrix_bt709());
     
     return GL_TRUE;

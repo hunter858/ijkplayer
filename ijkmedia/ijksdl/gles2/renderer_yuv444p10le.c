@@ -21,16 +21,18 @@
 
 #include "internal.h"
 
+/*yuv444p10le 格式表示 YYYYYYYY UUUUUUU VVVVVVVV*/
 static GLboolean yuv444p10le_use(IJK_GLES2_Renderer *renderer)
 {
     ALOGI("use render yuv420p10le\n");
+    /* 控制的是所读取数据的对齐方式，默认4字节对齐*/
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-
+    /* 使用program*/
     glUseProgram(renderer->program);            IJK_GLES2_checkError_TRACE("glUseProgram");
-
+    /* 纹理不存在的情况创建3个纹理（YUV444p10le ）*/
     if (0 == renderer->plane_textures[0])
         glGenTextures(3, renderer->plane_textures);
-
+    /* 激活纹理 和 纹理对象绑定到激活的纹理单元上 */
     for (int i = 0; i < 3; ++i) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, renderer->plane_textures[i]);
@@ -39,10 +41,10 @@ static GLboolean yuv444p10le_use(IJK_GLES2_Renderer *renderer)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
+        /* 将纹理单元索引传递给着色器中的纹理采样器*/
         glUniform1i(renderer->us2_sampler[i], i);
     }
-
+    /* 色彩空间设置 BT709*/
     glUniformMatrix3fv(renderer->um3_color_conversion, 1, GL_FALSE, IJK_GLES2_getColorMatrix_bt709());
 
     return GL_TRUE;
@@ -99,11 +101,13 @@ IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_yuv444p10le()
     IJK_GLES2_Renderer *renderer = IJK_GLES2_Renderer_create_base(IJK_GLES2_getFragmentShader_yuv444p10le());
     if (!renderer)
         goto fail;
-
+    /* 获取着色器程序 us2_SamplerX 参数 对应的tag*/
     renderer->us2_sampler[0] = glGetUniformLocation(renderer->program, "us2_SamplerX"); IJK_GLES2_checkError_TRACE("glGetUniformLocation(us2_SamplerX)");
+    /* 获取着色器程序 us2_SamplerY 参数 对应的tag*/
     renderer->us2_sampler[1] = glGetUniformLocation(renderer->program, "us2_SamplerY"); IJK_GLES2_checkError_TRACE("glGetUniformLocation(us2_SamplerY)");
+    /* 获取着色器程序 us2_SamplerZ 参数 对应的tag*/
     renderer->us2_sampler[2] = glGetUniformLocation(renderer->program, "us2_SamplerZ"); IJK_GLES2_checkError_TRACE("glGetUniformLocation(us2_SamplerZ)");
-
+    /* 获取着色器程序 um3_color_conversion参数 色彩空间 对应的tag*/
     renderer->um3_color_conversion = glGetUniformLocation(renderer->program, "um3_ColorConversion"); IJK_GLES2_checkError_TRACE("glGetUniformLocation(um3_ColorConversionMatrix)");
 
     renderer->func_use            = yuv444p10le_use;
