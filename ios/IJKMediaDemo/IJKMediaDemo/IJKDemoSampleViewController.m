@@ -105,7 +105,8 @@
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
 
     NSArray *item = self.sampleList[indexPath.row];
-    NSURL   *url  = [NSURL URLWithString:item[1]];
+    //NSURL   *url  = [NSURL URLWithString:item[1]];
+    NSURL   *url  = [NSURL URLWithString:@"http://mirror.aarnet.edu.au/pub/TED-talks/911Mothers_2010W-480p.mp4"];
 
     [self.navigationController presentViewController:[[IJKVideoViewController alloc] initWithURL:url] animated:YES completion:^{}];
 }

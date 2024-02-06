@@ -394,23 +394,28 @@ typedef NS_ENUM(NSInteger, IJKSDLGLViewApplicationState) {
     [[self eaglLayer] setContentsScale:_scaleFactor];
 
     if (_isRenderBufferInvalidated) {
+        // 当前RenderBuffer 不可用的情况
         NSLog(@"IJKSDLGLView: renderbufferStorage fromDrawable\n");
         _isRenderBufferInvalidated = NO;
-
+        /* 重新绑定renderBuffer*/
         glBindRenderbuffer(GL_RENDERBUFFER, _renderbuffer);
+        /* 将renderBuffer 的内容绘制到self.layer (必须是CAEAGLLayer)*/
         [_context renderbufferStorage:GL_RENDERBUFFER fromDrawable:(CAEAGLLayer*)self.layer];
+        /* 获取当前绘制区域的 宽/高*/
         glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH, &_backingWidth);
         glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &_backingHeight);
         IJK_GLES2_Renderer_setGravity(_renderer, _rendererGravity, _backingWidth, _backingHeight);
     }
-
+    /* 绑定当前帧缓冲区（一块显存）*/
     glBindFramebuffer(GL_FRAMEBUFFER, _framebuffer);
+    /* 设置当前窗口展示的大小 宽/高*/
     glViewport(0, 0, _backingWidth, _backingHeight);
 
     if (!IJK_GLES2_Renderer_renderOverlay(_renderer, overlay))
         ALOGE("[EGL] IJK_GLES2_render failed\n");
-
+    /* 将指定的渲染缓冲区对象绑定到当前上下文的渲染缓冲区目标*/
     glBindRenderbuffer(GL_RENDERBUFFER, _renderbuffer);
+    /* 将渲染缓冲区的内容呈现在屏幕上*/
     [_context presentRenderbuffer:GL_RENDERBUFFER];
 
     int64_t current = (int64_t)SDL_GetTickHR();

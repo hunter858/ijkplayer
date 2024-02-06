@@ -34,30 +34,30 @@ void IJK_GLES2_printString(const char *name, GLenum s) {
 
 void IJK_GLES2_loadOrtho(IJK_GLES_Matrix *matrix, GLfloat left, GLfloat right, GLfloat bottom, GLfloat top, GLfloat near, GLfloat far)
 {
-    GLfloat r_l = right - left;
-    GLfloat t_b = top - bottom;
-    GLfloat f_n = far - near;
-    GLfloat tx = - (right + left) / (right - left);
-    GLfloat ty = - (top + bottom) / (top - bottom);
-    GLfloat tz = - (far + near) / (far - near);
+    GLfloat r_l = right - left;                         //1.0
+    GLfloat t_b = top - bottom;                         //1.0
+    GLfloat f_n = far - near;                           //1.0
+    GLfloat tx = - (right + left) / (right - left);     //1.0
+    GLfloat ty = - (top + bottom) / (top - bottom);     //1.0
+    GLfloat tz = - (far + near) / (far - near);         //1.0
 
-    matrix->m[0] = 2.0f / r_l;
-    matrix->m[1] = 0.0f;
-    matrix->m[2] = 0.0f;
-    matrix->m[3] = 0.0f;
+    matrix->m[0] = 2.0f / r_l;                          //2.0
+    matrix->m[1] = 0.0f;                                //0.0
+    matrix->m[2] = 0.0f;                                //0.0
+    matrix->m[3] = 0.0f;                                //0.0
 
-    matrix->m[4] = 0.0f;
-    matrix->m[5] = 2.0f / t_b;
-    matrix->m[6] = 0.0f;
-    matrix->m[7] = 0.0f;
+    matrix->m[4] = 0.0f;                                //0.0
+    matrix->m[5] = 2.0f / t_b;                          //2.0
+    matrix->m[6] = 0.0f;                                //0.0
+    matrix->m[7] = 0.0f;                                //0.0
 
-    matrix->m[8] = 0.0f;
-    matrix->m[9] = 0.0f;
-    matrix->m[10] = -2.0f / f_n;
-    matrix->m[11] = 0.0f;
+    matrix->m[8] = 0.0f;                                //0.0
+    matrix->m[9] = 0.0f;                                //0.0
+    matrix->m[10] = -2.0f / f_n;                        //-2.0
+    matrix->m[11] = 0.0f;                               //0.0
 
-    matrix->m[12] = tx;
-    matrix->m[13] = ty;
-    matrix->m[14] = tz;
-    matrix->m[15] = 1.0f;
+    matrix->m[12] = tx;                                 //1.0
+    matrix->m[13] = ty;                                 //1.0
+    matrix->m[14] = tz;                                 //1.0
+    matrix->m[15] = 1.0f;                               //1.0
 }

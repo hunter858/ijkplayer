@@ -59,16 +59,19 @@ void IJK_GLES2_Renderer_reset(IJK_GLES2_Renderer *renderer)
         return;
 
     if (renderer->vertex_shader)
+        /* 删除 顶点着色器sahder*/
         glDeleteShader(renderer->vertex_shader);
     if (renderer->fragment_shader)
+        /* 删除 片元着色器sahder*/
         glDeleteShader(renderer->fragment_shader);
     if (renderer->program)
+        /* 删除 program*/
         glDeleteProgram(renderer->program);
-
+    /* 置为nil*/
     renderer->vertex_shader   = 0;
     renderer->fragment_shader = 0;
     renderer->program         = 0;
-
+    /* 删除相应的纹理 YUV*/
     for (int i = 0; i < IJK_GLES2_MAX_PLANE; ++i) {
         if (renderer->plane_textures[i]) {
             glDeleteTextures(1, &renderer->plane_textures[i]);
@@ -110,7 +113,7 @@ void IJK_GLES2_Renderer_freeP(IJK_GLES2_Renderer **renderer)
     *renderer = NULL;
 }
 
-/* 通过片源着色器创建特定类型Render*/
+/* 通过片源着色器创建特定类型Render （基类方法）*/
 IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_base(const char *fragment_shader_source)
 {
     assert(fragment_shader_source);
@@ -118,30 +121,36 @@ IJK_GLES2_Renderer *IJK_GLES2_Renderer_create_base(const char *fragment_shader_s
     IJK_GLES2_Renderer *renderer = (IJK_GLES2_Renderer *)calloc(1, sizeof(IJK_GLES2_Renderer));
     if (!renderer)
         goto fail;
-
+    /* 加载顶点着色器，顶点着色器通用*/
     renderer->vertex_shader = IJK_GLES2_loadShader(GL_VERTEX_SHADER, IJK_GLES2_getVertexShader_default());
     if (!renderer->vertex_shader)
         goto fail;
 
+    /* 加载片元着色器，（YUV420p/ 420sp ）等*/
     renderer->fragment_shader = IJK_GLES2_loadShader(GL_FRAGMENT_SHADER, fragment_shader_source);
     if (!renderer->fragment_shader)
         goto fail;
-
+    /* 创建program*/
     renderer->program = glCreateProgram();                          IJK_GLES2_checkError("glCreateProgram");
     if (!renderer->program)
         goto fail;
-
+    /* 将顶点着色器附加到 programe*/
     glAttachShader(renderer->program, renderer->vertex_shader);     IJK_GLES2_checkError("glAttachShader(vertex)");
+    /* 将片元着色器附加到 programe*/
     glAttachShader(renderer->program, renderer->fragment_shader);   IJK_GLES2_checkError("glAttachShader(fragment)");
+    /* 链接到programe上 （固定流程）*/
     glLinkProgram(renderer->program);                               IJK_GLES2_checkError("glLinkProgram");
     GLint link_status = GL_FALSE;
+    /*。检查programe 状态 （是否成功）*/
     glGetProgramiv(renderer->program, GL_LINK_STATUS, &link_status);
     if (!link_status)
         goto fail;
 
-
+    /* 获取程序中的顶点的位置，便于后续填充顶点坐标*/
     renderer->av4_position = glGetAttribLocation(renderer->program, "av4_Position");                IJK_GLES2_checkError_TRACE("glGetAttribLocation(av4_Position)");
+    /* 获取程序中的纹理坐标的位置，便于后续填充纹理数据*/
     renderer->av2_texcoord = glGetAttribLocation(renderer->program, "av2_Texcoord");                IJK_GLES2_checkError_TRACE("glGetAttribLocation(av2_Texcoord)");
+    /* 获取程序中的MVP矩阵的位置，便于后续填充MVP矩阵数据*/
     renderer->um4_mvp      = glGetUniformLocation(renderer->program, "um4_ModelViewProjection");    IJK_GLES2_checkError_TRACE("glGetUniformLocation(um4_ModelViewProjection)");
 
     return renderer;
@@ -155,7 +164,8 @@ fail:
     return NULL;
 }
 
-/* 通过overlayer创建Render 的实现方法*/
+/* 通过overlayer创建Render 的实现方法 */
+/* 目前支持，rgb565/ rgb888/rgbx8888/ yuv420sp/yuv420sp_vtb /yuv420p/ yuv420sp/ yuv444p10le */
 IJK_GLES2_Renderer *IJK_GLES2_Renderer_create(SDL_VoutOverlay *overlay)
 {
     if (!overlay)
@@ -290,7 +300,7 @@ static void IJK_GLES2_Renderer_Vertices_apply(IJK_GLES2_Renderer *renderer)
     renderer->vertices[7] =   nH;
 }
 
-/* 更新顶点数据*/
+/* 刷新顶点数据*/
 static void IJK_GLES2_Renderer_Vertices_reloadVertex(IJK_GLES2_Renderer *renderer)
 {
     glVertexAttribPointer(renderer->av4_position, 2, GL_FLOAT, GL_FALSE, 0, renderer->vertices);    IJK_GLES2_checkError_TRACE("glVertexAttribPointer(av2_texcoord)");
@@ -347,14 +357,18 @@ static void IJK_GLES2_Renderer_TexCoords_cropRight(IJK_GLES2_Renderer *renderer,
     renderer->texcoords[7] = 0.0f;
 }
 
+/* 刷新纹理*/
 static void IJK_GLES2_Renderer_TexCoords_reloadVertex(IJK_GLES2_Renderer *renderer)
 {
+    /* 指定纹理坐标的数据*/
     glVertexAttribPointer(renderer->av2_texcoord, 2, GL_FLOAT, GL_FALSE, 0, renderer->texcoords);   IJK_GLES2_checkError_TRACE("glVertexAttribPointer(av2_texcoord)");
+    /* 启用纹理数据*/
     glEnableVertexAttribArray(renderer->av2_texcoord);                                              IJK_GLES2_checkError_TRACE("glEnableVertexAttribArray(av2_texcoord)");
 }
 
 /*
  * Per-Renderer routine
+ 该方法用于，有新的pixeformat 需要重置之前的纹理/顶点等数据
  */
 GLboolean IJK_GLES2_Renderer_use(IJK_GLES2_Renderer *renderer)
 {
@@ -368,10 +382,10 @@ GLboolean IJK_GLES2_Renderer_use(IJK_GLES2_Renderer *renderer)
     IJK_GLES_Matrix modelViewProj;
     IJK_GLES2_loadOrtho(&modelViewProj, -1.0f, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f);
     glUniformMatrix4fv(renderer->um4_mvp, 1, GL_FALSE, modelViewProj.m);                    IJK_GLES2_checkError_TRACE("glUniformMatrix4fv(um4_mvp)");
-
+    /* 纹理数据重置*/
     IJK_GLES2_Renderer_TexCoords_reset(renderer);
     IJK_GLES2_Renderer_TexCoords_reloadVertex(renderer);
-
+    /* 顶点数据重置*/
     IJK_GLES2_Renderer_Vertices_reset(renderer);
     IJK_GLES2_Renderer_Vertices_reloadVertex(renderer);
 
@@ -390,9 +404,11 @@ GLboolean IJK_GLES2_Renderer_renderOverlay(IJK_GLES2_Renderer *renderer, SDL_Vou
 
     GLsizei visible_width  = renderer->frame_width;
     GLsizei visible_height = renderer->frame_height;
+    /* 检测绘制前图像尺寸是否发生变化，如果是，则更新顶点坐标等数据*/
     if (overlay) {
         visible_width  = overlay->w;
         visible_height = overlay->h;
+        /* 判断视频帧宽高/宽高比 发生变化的情况下*/
         if (renderer->frame_width   != visible_width    ||
             renderer->frame_height  != visible_height   ||
             renderer->frame_sar_num != overlay->sar_num ||
@@ -402,12 +418,12 @@ GLboolean IJK_GLES2_Renderer_renderOverlay(IJK_GLES2_Renderer *renderer, SDL_Vou
             renderer->frame_height  = visible_height;
             renderer->frame_sar_num = overlay->sar_num;
             renderer->frame_sar_den = overlay->sar_den;
-
+            /* 标记 顶点坐标需要更改*/
             renderer->vertices_changed = 1;
         }
 
         renderer->last_buffer_width = renderer->func_getBufferWidth(renderer, overlay);
-
+        /* */
         if (!renderer->func_uploadTexture(renderer, overlay))
             return GL_FALSE;
     } else {

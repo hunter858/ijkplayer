@@ -41,38 +41,38 @@ typedef struct IJK_GLES2_Renderer
 
     GLuint program;
 
-    GLuint vertex_shader;
-    GLuint fragment_shader;
-    GLuint plane_textures[IJK_GLES2_MAX_PLANE];
+    GLuint vertex_shader;                                   //顶点着色器
+    GLuint fragment_shader;                                 //片元着色器
+    GLuint plane_textures[IJK_GLES2_MAX_PLANE];             //纹理坐标对应的tag数组 （最大3个planer对应YUV）
 
-    GLuint av4_position;
-    GLuint av2_texcoord;
-    GLuint um4_mvp;
+    GLuint av4_position;                                    //顶点坐标tag
+    GLuint av2_texcoord;                                    //纹理坐标tag
+    GLuint um4_mvp;                                         //
 
-    GLuint us2_sampler[IJK_GLES2_MAX_PLANE];
-    GLuint um3_color_conversion;
+    GLuint us2_sampler[IJK_GLES2_MAX_PLANE];                //
+    GLuint um3_color_conversion;                            //
+        
+    GLboolean (*func_use)(IJK_GLES2_Renderer *renderer);                                        //
+    GLsizei   (*func_getBufferWidth)(IJK_GLES2_Renderer *renderer, SDL_VoutOverlay *overlay);   //
+    GLboolean (*func_uploadTexture)(IJK_GLES2_Renderer *renderer, SDL_VoutOverlay *overlay);    //
+    GLvoid    (*func_destroy)(IJK_GLES2_Renderer *renderer);                                    //
 
-    GLboolean (*func_use)(IJK_GLES2_Renderer *renderer);
-    GLsizei   (*func_getBufferWidth)(IJK_GLES2_Renderer *renderer, SDL_VoutOverlay *overlay);
-    GLboolean (*func_uploadTexture)(IJK_GLES2_Renderer *renderer, SDL_VoutOverlay *overlay);
-    GLvoid    (*func_destroy)(IJK_GLES2_Renderer *renderer);
+    GLsizei buffer_width;                                                                       //
+    GLsizei visible_width;                                                                      //
+    
+    GLfloat texcoords[8];                                                                       //
 
-    GLsizei buffer_width;
-    GLsizei visible_width;
+    GLfloat vertices[8];                                                                        //
+    int     vertices_changed;                                                                   //
 
-    GLfloat texcoords[8];
-
-    GLfloat vertices[8];
-    int     vertices_changed;
-
-    int     format;
-    int     gravity;
-    GLsizei layer_width;
-    GLsizei layer_height;
-    int     frame_width;
-    int     frame_height;
-    int     frame_sar_num;
-    int     frame_sar_den;
+    int     format;                                                                             //
+    int     gravity;                                                                            //
+    GLsizei layer_width;                                                                        //
+    GLsizei layer_height;                                                                       //
+    int     frame_width;                                                                        //
+    int     frame_height;                                                                       //
+    int     frame_sar_num;                                                                      //
+    int     frame_sar_den;                                                                      //
 
     GLsizei last_buffer_width;
 } IJK_GLES2_Renderer;

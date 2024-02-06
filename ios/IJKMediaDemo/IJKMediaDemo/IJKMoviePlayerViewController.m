@@ -75,6 +75,21 @@
 
     IJKFFOptions *options = [IJKFFOptions optionsByDefault];
 
+//    if (!self.url.isFileURL) {
+//        NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:@"ijk_caches_"];
+//        dir = [dir stringByAppendingPathComponent:self.url.lastPathComponent];
+//        [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+//        // 设置到options
+//        [options setFormatOptionValue:[dir stringByAppendingPathComponent:@"file.tmp"] forKey:@"cache_file_path"];
+//        [options setFormatOptionValue:[dir stringByAppendingPathComponent:@"map.tmp"] forKey:@"cache_map_path"];
+//        [options setFormatOptionIntValue:1 forKey:@"parse_cache_map"];
+//        [options setFormatOptionIntValue:1 forKey:@"auto_save_map"];
+//        // 重新构造URL
+//        NSString *urlstr = [NSString stringWithFormat:@"cache:%@", self.url.absoluteString];
+//        self.url = [NSURL URLWithString:urlstr];
+//
+//    }
+    
     self.player = [[IJKFFMoviePlayerController alloc] initWithContentURL:self.url withOptions:options];
     self.player.view.autoresizingMask = UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
     self.player.view.frame = self.view.bounds;
