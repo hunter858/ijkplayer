@@ -31,6 +31,7 @@
 #define SDL_MUTEX_TIMEDOUT  1
 #define SDL_MUTEX_MAXWAIT   (~(uint32_t)0)
 
+/* 互斥锁封装*/
 typedef struct SDL_mutex {
     pthread_mutex_t id;
 } SDL_mutex;
@@ -41,6 +42,7 @@ void        SDL_DestroyMutexP(SDL_mutex **mutex);
 int         SDL_LockMutex(SDL_mutex *mutex);
 int         SDL_UnlockMutex(SDL_mutex *mutex);
 
+/* 条件变量封装*/
 typedef struct SDL_cond {
     pthread_cond_t id;
 } SDL_cond;

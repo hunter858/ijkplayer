@@ -27,7 +27,7 @@
 #define FFPLAY__FF_CMDUTILS_H
 
 #include "ff_ffinc.h"
-
+/*打印error信息到filename*/
 void            print_error(const char *filename, int err);
 AVDictionary  **setup_find_stream_info_opts(AVFormatContext *s, AVDictionary *codec_opts);
 AVDictionary   *filter_codec_opts(AVDictionary *opts, enum AVCodecID codec_id,

@@ -378,13 +378,14 @@ static void decoder_init(Decoder *d, AVCodecContext *avctx, PacketQueue *queue, 
     d->queue = queue;
     d->empty_queue_cond = empty_queue_cond;
     d->start_pts = AV_NOPTS_VALUE;
-
+    /* 获取系统时间*/
     d->first_frame_decoded_time = SDL_GetTickHR();
     d->first_frame_decoded = 0;
 
     SDL_ProfilerReset(&d->decode_profiler, -1);
 }
 
+/* 获取图片、Android解析该逻辑*/
 static int convert_image(FFPlayer *ffp, AVFrame *src_frame, int64_t src_frame_pts, int width, int height) {
     GetImgInfo *img_info = ffp->get_img_info;
     VideoState *is = ffp->is;
@@ -848,6 +849,7 @@ static void decoder_abort(Decoder *d, FrameQueue *fq)
 // FFP_MERGE: BPP
 // FFP_MERGE: blend_subrect
 
+/*释放 frame 内部的bitmap图像*/
 static void free_picture(Frame *vp)
 {
     if (vp->bmp) {
@@ -901,6 +903,7 @@ static size_t parse_ass_subtitle(const char *ass, char *output)
     return 0;
 }
 
+/* 视频帧渲染，向上层抛*/
 static void video_image_display2(FFPlayer *ffp)
 {
     VideoState *is = ffp->is;
@@ -944,6 +947,7 @@ static void video_image_display2(FFPlayer *ffp)
         SDL_VoutDisplayYUVOverlay(ffp->vout, vp->bmp);
         ffp->stat.vfps = SDL_SpeedSamplerAdd(&ffp->vfps_sampler, FFP_SHOW_VFPS_FFPLAY, "vfps[ffplay]");
         if (!ffp->first_video_frame_rendered) {
+            /* 视频首帧未渲染，则记录并发送消息通知*/
             ffp->first_video_frame_rendered = 1;
             ffp_notify_msg1(ffp, FFP_MSG_VIDEO_RENDERING_START);
         }
@@ -953,6 +957,7 @@ static void video_image_display2(FFPlayer *ffp)
             if (latest_video_seek_load_serial == vp->serial) {
                 ffp->stat.latest_seek_load_duration = (av_gettime() - is->latest_seek_load_start_at) / 1000;
                 if (ffp->av_sync_type == AV_SYNC_VIDEO_MASTER) {
+                    /* seek 操作后视频start 开始事件*/
                     ffp_notify_msg2(ffp, FFP_MSG_VIDEO_SEEK_RENDERING_START, 1);
                 } else {
                     ffp_notify_msg2(ffp, FFP_MSG_VIDEO_SEEK_RENDERING_START, 0);
@@ -965,6 +970,7 @@ static void video_image_display2(FFPlayer *ffp)
 // FFP_MERGE: compute_mod
 // FFP_MERGE: video_audio_display
 
+/* 音/视频/字幕 流关闭*/
 static void stream_component_close(FFPlayer *ffp, int stream_index)
 {
     VideoState *is = ffp->is;
@@ -977,9 +983,10 @@ static void stream_component_close(FFPlayer *ffp, int stream_index)
 
     switch (codecpar->codec_type) {
     case AVMEDIA_TYPE_AUDIO:
+        /* 音频流停止解码*/
         decoder_abort(&is->auddec, &is->sampq);
         SDL_AoutCloseAudio(ffp->aout);
-
+        /* 销毁音频解码器、释放上下文、释放音频buffer 等操作*/
         decoder_destroy(&is->auddec);
         swr_free(&is->swr_ctx);
         av_freep(&is->audio_buf1);
@@ -996,17 +1003,19 @@ static void stream_component_close(FFPlayer *ffp, int stream_index)
 #endif
         break;
     case AVMEDIA_TYPE_VIDEO:
+        /* 终止视频Stream 并销毁解码器*/
         decoder_abort(&is->viddec, &is->pictq);
         decoder_destroy(&is->viddec);
         break;
     case AVMEDIA_TYPE_SUBTITLE:
+        /* 终止字幕Stream 并销毁解码器*/
         decoder_abort(&is->subdec, &is->subpq);
         decoder_destroy(&is->subdec);
         break;
     default:
         break;
     }
-
+    /* 看着像 兜底逻辑*/
     ic->streams[stream_index]->discard = AVDISCARD_ALL;
     switch (codecpar->codec_type) {
     case AVMEDIA_TYPE_AUDIO:
@@ -1026,6 +1035,7 @@ static void stream_component_close(FFPlayer *ffp, int stream_index)
     }
 }
 
+/* 关闭播放器所有流（音/视频/字幕）用于播放器初始化失败，销毁的情况*/
 static void stream_close(FFPlayer *ffp)
 {
     VideoState *is = ffp->is;
@@ -1048,12 +1058,13 @@ static void stream_close(FFPlayer *ffp)
 
     av_log(NULL, AV_LOG_DEBUG, "wait for video_refresh_tid\n");
     SDL_WaitThread(is->video_refresh_tid, NULL);
-
+    /* 销毁原始包队列（音/视频/字幕）*/
     packet_queue_destroy(&is->videoq);
     packet_queue_destroy(&is->audioq);
     packet_queue_destroy(&is->subtitleq);
 
     /* free all pictures */
+    /* 销毁解码后的数据队列（音/视频/字幕）*/
     frame_queue_destory(&is->pictq);
     frame_queue_destory(&is->sampq);
     frame_queue_destory(&is->subpq);
@@ -1074,6 +1085,7 @@ static void stream_close(FFPlayer *ffp)
         ijk_soundtouch_destroy(is->handle);
     }
 #endif
+    /* 销毁图像信息结构体*/
     if (ffp->get_img_info) {
         if (ffp->get_img_info->frame_img_convert_ctx) {
             sws_freeContext(ffp->get_img_info->frame_img_convert_ctx);
@@ -1260,7 +1272,7 @@ static void stream_update_pause_l(FFPlayer *ffp)
         stream_toggle_pause_l(ffp, 0);
     }
 }
-
+/*控制播放器暂停 pause_on （1 表示暂停，0 播放）*/
 static void toggle_pause_l(FFPlayer *ffp, int pause_on)
 {
     VideoState *is = ffp->is;
@@ -1293,6 +1305,7 @@ static void step_to_next_frame_l(FFPlayer *ffp)
         stream_toggle_pause_l(ffp, 0);
 }
 
+/* 计算当前帧播放需要的时长*/
 static double compute_target_delay(FFPlayer *ffp, double delay, VideoState *is)
 {
     double sync_threshold, diff = 0;
@@ -1336,6 +1349,8 @@ static double compute_target_delay(FFPlayer *ffp, double delay, VideoState *is)
     return delay;
 }
 
+
+/* 计算2帧 时间间隔时长（单位ms）*/
 static double vp_duration(VideoState *is, Frame *vp, Frame *nextvp) {
     if (vp->serial == nextvp->serial) {
         double duration = nextvp->pts - vp->pts;
@@ -1347,14 +1362,14 @@ static double vp_duration(VideoState *is, Frame *vp, Frame *nextvp) {
         return 0.0;
     }
 }
-
+/* 更新视频时钟*/
 static void update_video_pts(VideoState *is, double pts, int64_t pos, int serial) {
     /* update current video pts */
     set_clock(&is->vidclk, pts, serial);
     sync_clock_to_slave(&is->extclk, &is->vidclk);
 }
 
-/* called to display each frame */
+/* 刷新视频 并获取等待时间 */
 static void video_refresh(FFPlayer *opaque, double *remaining_time)
 {
     FFPlayer *ffp = opaque;
@@ -3777,6 +3792,7 @@ static int read_thread(void *arg)
 }
 
 static int video_refresh_thread(void *arg);
+/* 打开流媒体通道函数*/
 static VideoState *stream_open(FFPlayer *ffp, const char *filename, AVInputFormat *iformat)
 {
     assert(!ffp->is);
@@ -3917,7 +3933,7 @@ static int video_refresh_thread(void *arg)
 
     return 0;
 }
-
+/* 未发现调用*/
 static int lockmgr(void **mtx, enum AVLockOp op)
 {
     switch (op) {
@@ -3947,6 +3963,7 @@ static int lockmgr(void **mtx, enum AVLockOp op)
 
 static bool g_ffmpeg_global_inited = false;
 
+/* 获取日志打印级别的信息 IJK定义的int类型*/
 inline static int log_level_av_to_ijk(int av_level)
 {
     int ijk_level = IJK_LOG_VERBOSE;
@@ -3963,6 +3980,7 @@ inline static int log_level_av_to_ijk(int av_level)
     return ijk_level;
 }
 
+/* 获取日志打印级别的信息 IJK定义的int类型转AV_LOG 类型*/
 inline static int log_level_ijk_to_av(int ijk_level)
 {
     int av_level = IJK_LOG_VERBOSE;
@@ -4042,6 +4060,7 @@ void ffp_global_init()
     g_ffmpeg_global_inited = true;
 }
 
+/* ffmepg 销毁注册信息*/
 void ffp_global_uninit()
 {
     if (!g_ffmpeg_global_inited)
@@ -4059,14 +4078,17 @@ void ffp_global_uninit()
 void ffp_global_set_log_report(int use_report)
 {
     if (use_report) {
+        /* 上报逻辑*/
         av_log_set_callback(ffp_log_callback_report);
     } else {
+        /* 非上报逻辑*/
         av_log_set_callback(ffp_log_callback_brief);
     }
 }
 
 void ffp_global_set_log_level(int log_level)
 {
+    /* 封装一层设置日志级别*/
     int av_level = log_level_ijk_to_av(log_level);
     av_log_set_level(av_level);
 }
@@ -4126,6 +4148,7 @@ static const char *ijk_version_info()
     return IJKPLAYER_VERSION;
 }
 
+/* 创建FFplayer 结构体*/
 FFPlayer *ffp_create()
 {
     av_log(NULL, AV_LOG_INFO, "av_version_info: %s\n", av_version_info());
@@ -4148,6 +4171,7 @@ FFPlayer *ffp_create()
     return ffp;
 }
 
+/* 销毁FFplayer 结构体*/
 void ffp_destroy(FFPlayer *ffp)
 {
     if (!ffp)
@@ -4169,12 +4193,14 @@ void ffp_destroy(FFPlayer *ffp)
     SDL_DestroyMutexP(&ffp->af_mutex);
     SDL_DestroyMutexP(&ffp->vf_mutex);
 
+    /*销毁消息队列*/
     msg_queue_destroy(&ffp->msg_queue);
 
 
     av_free(ffp);
 }
 
+/* 销毁FFplayer 结构体指针*/
 void ffp_destroy_p(FFPlayer **pffp)
 {
     if (!pffp)
@@ -4184,6 +4210,14 @@ void ffp_destroy_p(FFPlayer **pffp)
     *pffp = NULL;
 }
 
+/*
+ 通过type 获取相关播放器参数设置（分类）
+ FFP_OPT_CATEGORY_FORMAT    //格式相关参数
+ FFP_OPT_CATEGORY_CODEC     //编码器相关参数
+ FFP_OPT_CATEGORY_SWS       //图像转换相关参数
+ FFP_OPT_CATEGORY_PLAYER    //播放相关
+ FFP_OPT_CATEGORY_SWR       //音频重采样
+ */
 static AVDictionary **ffp_get_opt_dict(FFPlayer *ffp, int opt_category)
 {
     assert(ffp);
@@ -4305,6 +4339,7 @@ void *ffp_set_inject_opaque(FFPlayer *ffp, void *opaque)
     return prev_weak_thiz;
 }
 
+/* ffplay设置参数，通过设置AVDictionary 字典*/
 void ffp_set_option(FFPlayer *ffp, int opt_category, const char *name, const char *value)
 {
     if (!ffp)
@@ -4314,6 +4349,7 @@ void ffp_set_option(FFPlayer *ffp, int opt_category, const char *name, const cha
     av_dict_set(dict, name, value, 0);
 }
 
+/* ffplay设置参数，通过设置AVDictionary 字典，key为字符串，value为int类型 */
 void ffp_set_option_int(FFPlayer *ffp, int opt_category, const char *name, int64_t value)
 {
     if (!ffp)
@@ -4323,6 +4359,7 @@ void ffp_set_option_int(FFPlayer *ffp, int opt_category, const char *name, int64
     av_dict_set_int(dict, name, value, 0);
 }
 
+/* ffplay设置 渲染图像的格式，格式为枚举int类型（未找到调用） */
 void ffp_set_overlay_format(FFPlayer *ffp, int chroma_fourcc)
 {
     switch (chroma_fourcc) {
@@ -4345,6 +4382,7 @@ void ffp_set_overlay_format(FFPlayer *ffp, int chroma_fourcc)
     }
 }
 
+/* 获取播放器（视频）解码器信息，通过codec_info 拿到信息，0表示成功*/
 int ffp_get_video_codec_info(FFPlayer *ffp, char **codec_info)
 {
     if (!codec_info)
@@ -4359,6 +4397,7 @@ int ffp_get_video_codec_info(FFPlayer *ffp, char **codec_info)
     return 0;
 }
 
+/* 获取播放器（音频）解码器信息，通过codec_info 拿到信息，0表示成功*/
 int ffp_get_audio_codec_info(FFPlayer *ffp, char **codec_info)
 {
     if (!codec_info)
@@ -4373,6 +4412,7 @@ int ffp_get_audio_codec_info(FFPlayer *ffp, char **codec_info)
     return 0;
 }
 
+/*获取播放器，配置存储的信息（播放器/格式/解码器/音频转换/视频转换）5种*/
 static void ffp_show_dict(FFPlayer *ffp, const char *tag, AVDictionary *dict)
 {
     AVDictionaryEntry *t = NULL;
@@ -4397,19 +4437,21 @@ static void ffp_show_version_int(FFPlayer *ffp, const char *module, unsigned ver
            (unsigned int)IJKVERSION_GET_MICRO(version));
 }
 
+/* 播放器准备播放前的 逻辑（展示ffmpeg等相关版本信息）*/
 int ffp_prepare_async_l(FFPlayer *ffp, const char *file_name)
 {
     assert(ffp);
     assert(!ffp->is);
     assert(file_name);
 
+    /* 如果是 ‘rtmp’、‘rtsp’等设置（超时 ）时间*/
     if (av_stristart(file_name, "rtmp", NULL) ||
         av_stristart(file_name, "rtsp", NULL)) {
         // There is total different meaning for 'timeout' option in rtmp
         av_log(ffp, AV_LOG_WARNING, "remove 'timeout' option for rtmp.\n");
         av_dict_set(&ffp->format_opts, "timeout", NULL, 0);
     }
-
+    /*URL 过长处理逻辑*/
     /* there is a length limit in avformat */
     if (strlen(file_name) + 1 > 1024) {
         av_log(ffp, AV_LOG_ERROR, "%s too long url\n", __func__);
@@ -4420,13 +4462,13 @@ int ffp_prepare_async_l(FFPlayer *ffp, const char *file_name)
     }
 
     av_log(NULL, AV_LOG_INFO, "===== versions =====\n");
-    ffp_show_version_str(ffp, "ijkplayer",      ijk_version_info());
-    ffp_show_version_str(ffp, "FFmpeg",         av_version_info());
-    ffp_show_version_int(ffp, "libavutil",      avutil_version());
-    ffp_show_version_int(ffp, "libavcodec",     avcodec_version());
-    ffp_show_version_int(ffp, "libavformat",    avformat_version());
-    ffp_show_version_int(ffp, "libswscale",     swscale_version());
-    ffp_show_version_int(ffp, "libswresample",  swresample_version());
+    ffp_show_version_str(ffp, "ijkplayer",      ijk_version_info());    /* ijkplayer 版本信息*/
+    ffp_show_version_str(ffp, "FFmpeg",         av_version_info());     /* ffmpeg 版本信息*/
+    ffp_show_version_int(ffp, "libavutil",      avutil_version());      /* libavutil 基础库 版本信息*/
+    ffp_show_version_int(ffp, "libavcodec",     avcodec_version());     /* avcodec解码器版 本信息*/
+    ffp_show_version_int(ffp, "libavformat",    avformat_version());    /* 流媒体协议库 版本信息*/
+    ffp_show_version_int(ffp, "libswscale",     swscale_version());     /* 图像转换库 版本信息*/
+    ffp_show_version_int(ffp, "libswresample",  swresample_version());  /* 音频重采样 版本信息*/
     av_log(NULL, AV_LOG_INFO, "===== options =====\n");
     ffp_show_dict(ffp, "player-opts", ffp->player_opts);
     ffp_show_dict(ffp, "format-opts", ffp->format_opts);
@@ -4436,6 +4478,7 @@ int ffp_prepare_async_l(FFPlayer *ffp, const char *file_name)
     av_log(NULL, AV_LOG_INFO, "===================\n");
 
     av_opt_set_dict(ffp, &ffp->player_opts);
+    /* 音频输出pipline创建*/
     if (!ffp->aout) {
         ffp->aout = ffpipeline_open_audio_output(ffp->pipeline, ffp);
         if (!ffp->aout)
@@ -4448,7 +4491,7 @@ int ffp_prepare_async_l(FFPlayer *ffp, const char *file_name)
         ffp->vfilters_list[ffp->nb_vfilters - 1] = ffp->vfilter0;
     }
 #endif
-
+    /* 初始化播放器状态，并打开流媒体（文件、链接）*/
     VideoState *is = stream_open(ffp, file_name, NULL);
     if (!is) {
         av_log(NULL, AV_LOG_WARNING, "ffp_prepare_async_l: stream_open failed OOM");
@@ -4456,17 +4499,19 @@ int ffp_prepare_async_l(FFPlayer *ffp, const char *file_name)
     }
 
     ffp->is = is;
+    /* 复制输入文件、链接的文件名*/
     ffp->input_filename = av_strdup(file_name);
     return 0;
 }
 
+/* 开始播放，从第msec 毫秒开始*/
 int ffp_start_from_l(FFPlayer *ffp, long msec)
 {
     assert(ffp);
     VideoState *is = ffp->is;
     if (!is)
         return EIJK_NULL_IS_PTR;
-
+    /* 设置自动播放*/
     ffp->auto_resume = 1;
     ffp_toggle_buffering(ffp, 1);
     ///开始缓冲
@@ -4474,6 +4519,7 @@ int ffp_start_from_l(FFPlayer *ffp, long msec)
     return 0;
 }
 
+/* 开始*/
 int ffp_start_l(FFPlayer *ffp)
 {
     assert(ffp);
@@ -4484,7 +4530,7 @@ int ffp_start_l(FFPlayer *ffp)
     toggle_pause(ffp, 0);
     return 0;
 }
-
+/* 暂停*/
 int ffp_pause_l(FFPlayer *ffp)
 {
     assert(ffp);
@@ -4514,7 +4560,7 @@ int ffp_stop_l(FFPlayer *ffp)
         is->abort_request = 1;
         toggle_pause(ffp, 1);
     }
-
+    /* 中断消息队列*/
     msg_queue_abort(&ffp->msg_queue);
     if (ffp->enable_accurate_seek && is && is->accurate_seek_mutex
         && is->audio_accurate_seek_cond && is->video_accurate_seek_cond) {
@@ -4569,19 +4615,21 @@ int ffp_seek_to_l(FFPlayer *ffp, long msec)
     return 0;
 }
 
+/* 获取当前播放器的播放位置*/
 long ffp_get_current_position_l(FFPlayer *ffp)
 {
     assert(ffp);
     VideoState *is = ffp->is;
     if (!is || !is->ic)
         return 0;
-
+    /* start_time 播放时间*/
     int64_t start_time = is->ic->start_time;
     int64_t start_diff = 0;
     if (start_time > 0 && start_time != AV_NOPTS_VALUE)
         start_diff = fftime_to_milliseconds(start_time);
 
     int64_t pos = 0;
+    /* 获取主时钟时长*/
     double pos_clock = get_master_clock(is);
     if (isnan(pos_clock)) {
         pos = fftime_to_milliseconds(is->seek_pos);
@@ -4599,7 +4647,7 @@ long ffp_get_current_position_l(FFPlayer *ffp)
 
     if (pos < 0 || pos < start_diff)
         return 0;
-
+    /* 主时钟时间- 启始时间 = 当前播放位置*/
     int64_t adjust_pos = pos - start_diff;
     return (long)adjust_pos;
 }
@@ -4716,6 +4764,7 @@ double ffp_get_master_clock(VideoState *is)
     return get_master_clock(is);
 }
 
+/* 控制是开启缓冲 buffering_on ture表示开启/关闭*/
 void ffp_toggle_buffering_l(FFPlayer *ffp, int buffering_on)
 {
     if (!ffp->packet_buffering)
@@ -4727,13 +4776,13 @@ void ffp_toggle_buffering_l(FFPlayer *ffp, int buffering_on)
         is->buffering_on = 1;
         stream_update_pause_l(ffp);
         if (is->seek_req) {
-            /// seek_req 表示是否是 Seek导致的缓冲
+            /* seek_req 表示是否是 Seek导致的缓冲*/
             is->seek_buffering = 1;
             ffp_notify_msg2(ffp, FFP_MSG_BUFFERING_START, 1);
-            /// 发送通知，开始缓冲
+            /* 发送通知，开始缓冲*/
         } else {
             ffp_notify_msg2(ffp, FFP_MSG_BUFFERING_START, 0);
-            /// 发送通知，开始缓冲
+            /* 发送通知，开始缓冲*/
         }
     } else if (!buffering_on && is->buffering_on){
         av_log(ffp, AV_LOG_DEBUG, "ffp_toggle_buffering_l: end\n");
@@ -4742,10 +4791,10 @@ void ffp_toggle_buffering_l(FFPlayer *ffp, int buffering_on)
         if (is->seek_buffering) {
             is->seek_buffering = 0;
             ffp_notify_msg2(ffp, FFP_MSG_BUFFERING_END, 1);
-            /// 发送通知，缓冲结束
+            /* 发送通知，缓冲结束*/
         } else {
             ffp_notify_msg2(ffp, FFP_MSG_BUFFERING_END, 0);
-            /// 发送通知、缓冲结束
+            /* 发送通知、缓冲结束*/
         }
     }
 }

@@ -104,6 +104,7 @@ void SDL_VoutFreeYUVOverlay(SDL_VoutOverlay *overlay)
     }
 }
 
+/*销毁解码后的overlay 解码后的视频帧*/
 void SDL_VoutUnrefYUVOverlay(SDL_VoutOverlay *overlay)
 {
     if (overlay && overlay->unref)

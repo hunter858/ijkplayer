@@ -83,7 +83,7 @@
 #define MAX_RETRY_CONVERT_IMAGE                 (3)     //
 
 #define MAX_QUEUE_SIZE (15 * 1024 * 1024)                //最大缓存字节数 2.25M
-#define MAX_ACCURATE_SEEK_TIMEOUT (5000)                 //精准seek超时设置
+#define MAX_ACCURATE_SEEK_TIMEOUT (5000)                 //精准seek超时时间设置（5秒）
 #ifdef FFP_MERGE
 #define MIN_FRAMES 25
 #endif

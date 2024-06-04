@@ -146,6 +146,7 @@ void *ijkmp_set_inject_opaque(IjkMediaPlayer *mp, void *opaque)
     return prev_weak_thiz;
 }
 
+/* 一个不太理解的参数设置（干什么不太清楚）*/
 void ijkmp_set_frame_at_time(IjkMediaPlayer *mp, const char *path, int64_t start_time, int64_t end_time, int num, int definition)
 {
     assert(mp);
@@ -401,7 +402,7 @@ static int ijkmp_prepare_async_l(IjkMediaPlayer *mp)
     assert(mp->data_source);
 
     ijkmp_change_state_l(mp, MP_STATE_ASYNC_PREPARING);
-
+    /*开启消息队列*/
     msg_queue_start(&mp->ffplayer->msg_queue);
 
     // released in msg_loop
@@ -606,13 +607,17 @@ int ijkmp_get_state(IjkMediaPlayer *mp)
     return mp->mp_state;
 }
 
+/* 获取视频当前播放位置*/
 static long ijkmp_get_current_position_l(IjkMediaPlayer *mp)
 {
+    /* seek操作的 位置ms*/
     if (mp->seek_req)
         return mp->seek_msec;
+    /* 非seek操作的视频位置 ms*/
     return ffp_get_current_position_l(mp->ffplayer);
 }
 
+/* 获取视频当前播放位置*/
 long ijkmp_get_current_position(IjkMediaPlayer *mp)
 {
     assert(mp);
@@ -630,7 +635,7 @@ static long ijkmp_get_duration_l(IjkMediaPlayer *mp)
 {
     return ffp_get_duration_l(mp->ffplayer);
 }
-
+/* 对ijkmp_get_duration_l 的二次封装*/
 long ijkmp_get_duration(IjkMediaPlayer *mp)
 {
     assert(mp);

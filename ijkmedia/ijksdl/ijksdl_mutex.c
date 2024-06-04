@@ -127,6 +127,7 @@ int SDL_CondBroadcast(SDL_cond *cond)
     return pthread_cond_broadcast(&cond->id);
 }
 
+/* 对条件变量mutex 和互斥锁cond，执行等待等待，并设置超时时间*/
 int SDL_CondWaitTimeout(SDL_cond *cond, SDL_mutex *mutex, uint32_t ms)
 {
     int retval;
