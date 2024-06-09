@@ -70,6 +70,7 @@
 // MERGE: opt_cpuflags
 // MERGE: opt_timelimit
 
+/* 打印error 信息*/
 void print_error(const char *filename, int err)
 {
     char errbuf[128];
@@ -119,12 +120,14 @@ void print_error(const char *filename, int err)
 
 static int check_stream_specifier(AVFormatContext *s, AVStream *st, const char *spec)
 {
+    /* */
     int ret = avformat_match_stream_specifier(s, st, spec);
     if (ret < 0)
         av_log(s, AV_LOG_ERROR, "Invalid stream specifier: %s.\n", spec);
     return ret;
 }
 
+/* */
 AVDictionary *filter_codec_opts(AVDictionary *opts, enum AVCodecID codec_id,
                                 AVFormatContext *s, AVStream *st, AVCodec *codec)
 {
@@ -183,6 +186,7 @@ AVDictionary *filter_codec_opts(AVDictionary *opts, enum AVCodecID codec_id,
     return ret;
 }
 
+/* 找到音频/视频/字幕 流相关字典信息*/
 AVDictionary **setup_find_stream_info_opts(AVFormatContext *s,
                                            AVDictionary *codec_opts)
 {
@@ -198,6 +202,7 @@ AVDictionary **setup_find_stream_info_opts(AVFormatContext *s,
         return NULL;
     }
     for (i = 0; i < s->nb_streams; i++)
+        /* 查找流对应的媒体信息 并赋值到字典数组中*/
         opts[i] = filter_codec_opts(codec_opts, s->streams[i]->codecpar->codec_id,
                                     s, s->streams[i], NULL);
     return opts;
@@ -222,6 +227,7 @@ void *grow_array(void *array, int elem_size, int *size, int new_size)
     return array;
 }
 
+/* */
 double get_rotation(AVStream *st)
 {
     AVDictionaryEntry *rotate_tag = av_dict_get(st->metadata, "rotate", NULL, 0);

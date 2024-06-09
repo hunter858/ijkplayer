@@ -25,9 +25,9 @@
 #ifndef FFPLAY__FF_FFERROR_H
 #define FFPLAY__FF_FFERROR_H
 
-#define EIJK_FAILED             -1
-#define EIJK_OUT_OF_MEMORY      -2
-#define EIJK_INVALID_STATE      -3
-#define EIJK_NULL_IS_PTR        -4
+#define EIJK_FAILED             -1      /* 目前未看到调用的地方*/
+#define EIJK_OUT_OF_MEMORY      -2      /* 打开媒体信息失败返回的error*/
+#define EIJK_INVALID_STATE      -3      /* 不可用的播放器状态*/
+#define EIJK_NULL_IS_PTR        -4      /* 播放器 VideoState 不存在的error错误*/
 
 #endif

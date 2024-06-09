@@ -39,12 +39,12 @@ struct IjkMediaPlayer {
     SDL_Thread *msg_thread;
     SDL_Thread _msg_thread;
 
-    int mp_state;
+    int mp_state;       /* 播放器当前状态*/
     char *data_source;
     void *weak_thiz;
 
-    int restart;
-    int restart_from_beginning;
+    int restart;                    /* 播放结束，重新开始 flag*/
+    int restart_from_beginning;     /* */
     int seek_req;
     long seek_msec;
 };

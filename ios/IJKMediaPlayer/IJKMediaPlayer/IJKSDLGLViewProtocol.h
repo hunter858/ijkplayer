@@ -25,26 +25,27 @@
 #define IJKSDLGLViewProtocol_h
 
 #import <UIKit/UIKit.h>
-
+/* 播放器overlayer 结构体*/
 typedef struct IJKOverlay IJKOverlay;
 struct IJKOverlay {
-    int w;
-    int h;
-    UInt32 format;
-    int planes;
-    UInt16 *pitches;
-    UInt8 **pixels;
-    int sar_num;
-    int sar_den;
-    CVPixelBufferRef pixel_buffer;
+    int w;                           /* 宽*/
+    int h;                           /* 高*/
+    UInt32 format;                   /* 视频格式*/
+    int planes;                      /* 图像平面数量*/
+    UInt16 *pitches;                 /* */
+    UInt8 **pixels;                  /* */
+    int sar_num;                     /* */
+    int sar_den;                     /* */
+    CVPixelBufferRef pixel_buffer;   /* iOS平台的原始图像*/
 };
 
+/* 播放器可渲染overlayer 协议*/
 @protocol IJKSDLGLViewProtocol <NSObject>
-- (UIImage*) snapshot;
-@property(nonatomic, readonly) CGFloat  fps;
-@property(nonatomic)        CGFloat  scaleFactor;
-@property(nonatomic)        BOOL  isThirdGLView;
-- (void) display_pixels: (IJKOverlay *) overlay;
+- (UIImage*) snapshot;                              /* 截取视频*/
+@property(nonatomic, readonly) CGFloat  fps;        /* fps*/
+@property(nonatomic)        CGFloat  scaleFactor;   /* 宽高比*/
+@property(nonatomic)        BOOL  isThirdGLView;    /* 是否第三方GLView*/
+- (void) display_pixels: (IJKOverlay *) overlay;    /* 渲染IJKOverlayer*/
 @end
 
 #endif /* IJKSDLGLViewProtocol_h */

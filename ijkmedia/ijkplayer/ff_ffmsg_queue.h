@@ -31,25 +31,25 @@
 // #define FFP_SHOW_MSG_RECYCLE
 
 typedef struct AVMessage {
-    int what;
-    int arg1;
-    int arg2;
-    void *obj;
-    void (*free_l)(void *obj);
-    struct AVMessage *next;
+    int what;                       /* 消息类型*/
+    int arg1;                       /* 参数1*/
+    int arg2;                       /* 参数2*/
+    void *obj;                      /* 参数obj指针*/
+    void (*free_l)(void *obj);      /* */
+    struct AVMessage *next;         /* 当前message的下一个消息*/
 } AVMessage;
 
 /* 消息队列（环）*/
 typedef struct MessageQueue {
     AVMessage *first_msg, *last_msg;
-    int nb_messages;
-    int abort_request;  //中断
-    SDL_mutex *mutex;   //
-    SDL_cond *cond;     //
+    int nb_messages;    /* 当前队列消息数量*/
+    int abort_request;  /* 中断*/
+    SDL_mutex *mutex;   /* 互斥锁*/
+    SDL_cond *cond;     /* 条件变量*/
 
-    AVMessage *recycle_msg; //
-    int recycle_count;
-    int alloc_count;
+    AVMessage *recycle_msg; /*消息对量释放函数指针*/
+    int recycle_count;  /* */
+    int alloc_count;    /* */
 } MessageQueue;
 
 /*销毁AVMessage 对象方法*/
@@ -121,7 +121,7 @@ inline static void msg_init_msg(AVMessage *msg)
     memset(msg, 0, sizeof(AVMessage));
 }
 
-/* 初始化message，what参数 并送入queue*/
+/* 初始化message、消息类型 并送入queue*/
 inline static void msg_queue_put_simple1(MessageQueue *q, int what)
 {
     AVMessage msg;
@@ -130,7 +130,7 @@ inline static void msg_queue_put_simple1(MessageQueue *q, int what)
     msg_queue_put(q, &msg);
 }
 
-/* 初始化message ，what、arg1参数并送入queue*/
+/* 初始化message 、消息类型、arg1参数并送入queue*/
 inline static void msg_queue_put_simple2(MessageQueue *q, int what, int arg1)
 {
     AVMessage msg;
@@ -140,7 +140,7 @@ inline static void msg_queue_put_simple2(MessageQueue *q, int what, int arg1)
     msg_queue_put(q, &msg);
 }
 
-/* 初始化message ，what、arg1、arg2参数并送入queue*/
+/* 初始化message 、消息类型、arg1、arg2参数并送入queue*/
 inline static void msg_queue_put_simple3(MessageQueue *q, int what, int arg1, int arg2)
 {
     AVMessage msg;
@@ -151,6 +151,7 @@ inline static void msg_queue_put_simple3(MessageQueue *q, int what, int arg1, in
     msg_queue_put(q, &msg);
 }
 
+/* obj 为av_malloc 分配的内存指针，需要通过av_free 释放*/
 inline static void msg_obj_free_l(void *obj)
 {
     av_free(obj);
@@ -230,7 +231,7 @@ inline static void msg_queue_abort(MessageQueue *q)
 
     SDL_UnlockMutex(q->mutex);
 }
-
+/* 开启消息队列*/
 inline static void msg_queue_start(MessageQueue *q)
 {
     SDL_LockMutex(q->mutex);
@@ -284,7 +285,7 @@ inline static int msg_queue_get(MessageQueue *q, AVMessage *msg, int block)
     return ret;
 }
 
-/*移除 消息类型为what 的消息*/
+/* 移除 消息类型为what 的消息*/
 inline static void msg_queue_remove(MessageQueue *q, int what)
 {
     AVMessage **p_msg, *msg, *last_msg;

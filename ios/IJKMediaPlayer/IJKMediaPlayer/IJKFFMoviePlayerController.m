@@ -1150,13 +1150,13 @@ inline static void fillMetaInternal(NSMutableDictionary *meta, IjkMediaMeta *raw
             break;
         }
         case FFP_MSG_COMPLETED: {
-
+            /* 停止屏幕常亮*/
             [self setScreenOn:NO];
-
+            /* 发送播放器状态发生变化【通知】*/
             [[NSNotificationCenter defaultCenter]
              postNotificationName:IJKMPMoviePlayerPlaybackStateDidChangeNotification
              object:self];
-
+            /* 发送播放器播放完成【通知】*/
             [[NSNotificationCenter defaultCenter]
              postNotificationName:IJKMPMoviePlayerPlaybackDidFinishNotification
              object:self

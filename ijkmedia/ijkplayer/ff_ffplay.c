@@ -679,7 +679,7 @@ static void decoder_destroy(Decoder *d) {
     av_packet_unref(&d->pkt);
     avcodec_free_context(&d->avctx);
 }
-
+/* 销毁显示过后的frame帧对象及其指针*/
 static void frame_queue_unref_item(Frame *vp)
 {
     av_frame_unref(vp->frame);
@@ -1286,6 +1286,7 @@ static void toggle_pause_l(FFPlayer *ffp, int pause_on)
     is->step = 0;
 }
 
+/* 控制播放器暂停播放*/
 static void toggle_pause(FFPlayer *ffp, int pause_on)
 {
     SDL_LockMutex(ffp->is->play_mutex);
@@ -3452,6 +3453,7 @@ static int read_thread(void *arg)
         ffp_notify_msg3(ffp, FFP_MSG_SAR_CHANGED, codecpar->sample_aspect_ratio.num, codecpar->sample_aspect_ratio.den);
     }
     ffp->prepared = true;
+    /* 找到媒体文件的音频/视频/字幕流，播放器准备播放完成*/
     ffp_notify_msg1(ffp, FFP_MSG_PREPARED);
     if (!ffp->render_wait_start && !ffp->start_on_prepared) {
         while (is->pause_req && !is->abort_request) {
@@ -3638,16 +3640,21 @@ static int read_thread(void *arg)
                     if (!is->abort_request)
                         continue;
                 } else {
+                    /* 非循环播放逻辑，播放完成*/
                     completed = 1;
                     ffp->auto_resume = 0;
 
                     // TODO: 0 it's a bit early to notify complete here
+                    /* 停止缓冲*/
                     ffp_toggle_buffering(ffp, 0);
+                    /* 控制播放器暂停播放*/
                     toggle_pause(ffp, 1);
                     if (ffp->error) {
+                        /* 如果有error信息，则表示是erro导致的播放失败、并发送消息通知*/
                         av_log(ffp, AV_LOG_INFO, "ffp_toggle_buffering: error: %d\n", ffp->error);
                         ffp_notify_msg1(ffp, FFP_MSG_ERROR);
                     } else {
+                        /* 无error信息，则表示正常播放完成，并发送消息通知*/
                         av_log(ffp, AV_LOG_INFO, "ffp_toggle_buffering: completed: OK\n");
                         ffp_notify_msg1(ffp, FFP_MSG_COMPLETED);
                     }
@@ -4513,8 +4520,9 @@ int ffp_start_from_l(FFPlayer *ffp, long msec)
         return EIJK_NULL_IS_PTR;
     /* 设置自动播放*/
     ffp->auto_resume = 1;
+    /* 开始缓冲*/
     ffp_toggle_buffering(ffp, 1);
-    ///开始缓冲
+    /* 播放器seek到msec处*/
     ffp_seek_to_l(ffp, msec);
     return 0;
 }
@@ -4591,8 +4599,8 @@ int ffp_seek_to_l(FFPlayer *ffp, long msec)
     assert(ffp);
     VideoState *is = ffp->is;
     int64_t start_time = 0;
-    int64_t seek_pos = milliseconds_to_fftime(msec);
-    int64_t duration = milliseconds_to_fftime(ffp_get_duration_l(ffp));
+    int64_t seek_pos = milliseconds_to_fftime(msec);    /* 获取需要seek的毫秒位置*/
+    int64_t duration = milliseconds_to_fftime(ffp_get_duration_l(ffp)); /* 获取媒体文件的总时长*/
 
     if (!is)
         return EIJK_NULL_IS_PTR;
@@ -4652,6 +4660,7 @@ long ffp_get_current_position_l(FFPlayer *ffp)
     return (long)adjust_pos;
 }
 
+/* 获取媒体文件的总时长*/
 long ffp_get_duration_l(FFPlayer *ffp)
 {
     assert(ffp);
@@ -4659,13 +4668,14 @@ long ffp_get_duration_l(FFPlayer *ffp)
     if (!is || !is->ic)
         return 0;
 
-    int64_t duration = fftime_to_milliseconds(is->ic->duration);
+    int64_t duration = fftime_to_milliseconds(is->ic->duration);    /* 获取媒体的总时长 ，duration单位微秒*/
     if (duration < 0)
         return 0;
 
     return (long)duration;
 }
 
+/* 获取播放器可播放时长*/
 long ffp_get_playable_duration_l(FFPlayer *ffp)
 {
     assert(ffp);
@@ -4675,6 +4685,7 @@ long ffp_get_playable_duration_l(FFPlayer *ffp)
     return (long)ffp->playable_duration_ms;
 }
 
+/* 设置播放器循环播放 loop 为1 表示循环播放*/
 void ffp_set_loop(FFPlayer *ffp, int loop)
 {
     assert(ffp);
@@ -4683,6 +4694,7 @@ void ffp_set_loop(FFPlayer *ffp, int loop)
     ffp->loop = loop;
 }
 
+/* 设置播放器循环播放状态*/
 int ffp_get_loop(FFPlayer *ffp)
 {
     assert(ffp);
@@ -4691,46 +4703,52 @@ int ffp_get_loop(FFPlayer *ffp)
     return ffp->loop;
 }
 
+/* 初始化 音频/视频/字幕 未解码队列*/
 int ffp_packet_queue_init(PacketQueue *q)
 {
     return packet_queue_init(q);
 }
-
+/* 销毁 音频/视频/字幕 未解码队列*/
 void ffp_packet_queue_destroy(PacketQueue *q)
 {
     return packet_queue_destroy(q);
 }
 
+/* 中断 音频/视频/字幕 未解码队列，seek等操作时用到*/
 void ffp_packet_queue_abort(PacketQueue *q)
 {
     return packet_queue_abort(q);
 }
 
+/* 启用 音频/视频/字幕 未解码队列*/
 void ffp_packet_queue_start(PacketQueue *q)
 {
     return packet_queue_start(q);
 }
-
+/* 清空 音频/视频/字幕 未解码队列*/
 void ffp_packet_queue_flush(PacketQueue *q)
 {
     return packet_queue_flush(q);
 }
 
+/* 获取 音/视频 缓冲queue的第一个节点*/
 int ffp_packet_queue_get(PacketQueue *q, AVPacket *pkt, int block, int *serial)
 {
     return packet_queue_get(q, pkt, block, serial);
 }
-
+/* 获取 音/视频 缓冲等待水位后获取第一个节点*/
 int ffp_packet_queue_get_or_buffering(FFPlayer *ffp, PacketQueue *q, AVPacket *pkt, int *serial, int *finished)
 {
     return packet_queue_get_or_buffering(ffp, q, pkt, serial, finished);
 }
 
+/* 向音频/视频/字幕 未解码队列送入一个未解码的packet*/
 int ffp_packet_queue_put(PacketQueue *q, AVPacket *pkt)
 {
     return packet_queue_put(q, pkt);
 }
 
+/* 判断是否刷 刷新packet*/
 bool ffp_is_flush_packet(AVPacket *pkt)
 {
     if (!pkt)
@@ -4806,6 +4824,7 @@ void ffp_toggle_buffering(FFPlayer *ffp, int start_buffering)
     SDL_UnlockMutex(ffp->is->play_mutex);
 }
 
+/* 跟踪当前缓存的音/视频 流信息*/
 void ffp_track_statistic_l(FFPlayer *ffp, AVStream *st, PacketQueue *q, FFTrackCacheStatistic *cache)
 {
     assert(cache);
@@ -4820,18 +4839,21 @@ void ffp_track_statistic_l(FFPlayer *ffp, AVStream *st, PacketQueue *q, FFTrackC
     }
 }
 
+/* 获取前 音频缓冲信息*/
 void ffp_audio_statistic_l(FFPlayer *ffp)
 {
     VideoState *is = ffp->is;
     ffp_track_statistic_l(ffp, is->audio_st, &is->audioq, &ffp->stat.audio_cache);
 }
 
+/* 获取前 视频 缓冲信息*/
 void ffp_video_statistic_l(FFPlayer *ffp)
 {
     VideoState *is = ffp->is;
     ffp_track_statistic_l(ffp, is->video_st, &is->videoq, &ffp->stat.video_cache);
 }
 
+/* 更新player state 的缓存信息*/
 void ffp_statistic_l(FFPlayer *ffp)
 {
     ffp_audio_statistic_l(ffp);

@@ -114,12 +114,14 @@ void ijkmp_change_state_l(IjkMediaPlayer *mp, int new_state)
     ffp_notify_msg1(mp->ffplayer, FFP_MSG_PLAYBACK_STATE_CHANGED);
 }
 
+/* 通过msg_loop 创建IjkMediaPlayer */
 IjkMediaPlayer *ijkmp_create(int (*msg_loop)(void*))
 {
     IjkMediaPlayer *mp = (IjkMediaPlayer *) mallocz(sizeof(IjkMediaPlayer));
     if (!mp)
         goto fail;
 
+    /* 创建更底层的ffplgyer*/
     mp->ffplayer = ffp_create();
     if (!mp->ffplayer)
         goto fail;
@@ -345,6 +347,7 @@ static int ijkmp_set_data_source_l(IjkMediaPlayer *mp, const char *url)
     assert(mp);
     assert(url);
 
+    /* 刚初始化后的播放器 mp->mp_state 为 MP_STATE_IDLE，检查播放器状态是否是一个错误的state，如果是则报错 返回 EIJK_INVALID_STATE*/
     // MPST_RET_IF_EQ(mp->mp_state, MP_STATE_IDLE);
     MPST_RET_IF_EQ(mp->mp_state, MP_STATE_INITIALIZED);
     MPST_RET_IF_EQ(mp->mp_state, MP_STATE_ASYNC_PREPARING);
@@ -355,16 +358,18 @@ static int ijkmp_set_data_source_l(IjkMediaPlayer *mp, const char *url)
     MPST_RET_IF_EQ(mp->mp_state, MP_STATE_STOPPED);
     MPST_RET_IF_EQ(mp->mp_state, MP_STATE_ERROR);
     MPST_RET_IF_EQ(mp->mp_state, MP_STATE_END);
-
+    /* 释放之前的播放器 data_source ，传入新的url*/
     freep((void**)&mp->data_source);
     mp->data_source = strdup(url);
     if (!mp->data_source)
+        /* 赋值失败，报错EIJK_OUT_OF_MEMORY */
         return EIJK_OUT_OF_MEMORY;
-
+    /* 设置url 成功，更新状态 MP_STATE_INITIALIZED*/
     ijkmp_change_state_l(mp, MP_STATE_INITIALIZED);
     return 0;
 }
 
+/* 设置播放器数据源*/
 int ijkmp_set_data_source(IjkMediaPlayer *mp, const char *url)
 {
     assert(mp);
@@ -387,7 +392,8 @@ static int ijkmp_msg_loop(void *arg)
 static int ijkmp_prepare_async_l(IjkMediaPlayer *mp)
 {
     assert(mp);
-
+    /* MPST_RET_IF_EQ 检查当前播放器是否有不符合条件的状态，
+     此时正常状态应该是MP_STATE_INITIALIZED，或者被停止播放 MP_STATE_STOPPED */
     MPST_RET_IF_EQ(mp->mp_state, MP_STATE_IDLE);
     // MPST_RET_IF_EQ(mp->mp_state, MP_STATE_INITIALIZED);
     MPST_RET_IF_EQ(mp->mp_state, MP_STATE_ASYNC_PREPARING);
@@ -400,9 +406,9 @@ static int ijkmp_prepare_async_l(IjkMediaPlayer *mp)
     MPST_RET_IF_EQ(mp->mp_state, MP_STATE_END);
 
     assert(mp->data_source);
-
+    /* 更新播放器状态为 MP_STATE_ASYNC_PREPARING*/
     ijkmp_change_state_l(mp, MP_STATE_ASYNC_PREPARING);
-    /*开启消息队列*/
+    /* 开启消息队列*/
     msg_queue_start(&mp->ffplayer->msg_queue);
 
     // released in msg_loop
@@ -413,6 +419,7 @@ static int ijkmp_prepare_async_l(IjkMediaPlayer *mp)
 
     int retval = ffp_prepare_async_l(mp->ffplayer, mp->data_source);
     if (retval < 0) {
+        /* 播放器准备播放 失败、报错，return error*/
         ijkmp_change_state_l(mp, MP_STATE_ERROR);
         return retval;
     }
@@ -420,6 +427,7 @@ static int ijkmp_prepare_async_l(IjkMediaPlayer *mp)
     return 0;
 }
 
+/* 即将准备播放*/
 int ijkmp_prepare_async(IjkMediaPlayer *mp)
 {
     assert(mp);

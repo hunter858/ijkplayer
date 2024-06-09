@@ -34,10 +34,10 @@
 typedef struct SDL_VoutOverlay_Opaque SDL_VoutOverlay_Opaque;
 typedef struct SDL_VoutOverlay SDL_VoutOverlay;
 struct SDL_VoutOverlay {
-    int w; /**< Read-only */                                                /* */
-    int h; /**< Read-only */                                                /* */
-    Uint32 format; /**< Read-only */                                        /* */
-    int planes; /**< Read-only */                                           /* */
+    int w; /**< Read-only */                                                /* 宽*/
+    int h; /**< Read-only */                                                /* 高*/
+    Uint32 format; /**< Read-only */                                        /* 格式*/
+    int planes; /**< Read-only */                                           /* plane数量*/
     Uint16 *pitches; /**< in bytes, Read-only */                                /* */
     Uint8 **pixels; /**< Read-write */                                       /* */
 
@@ -50,11 +50,11 @@ struct SDL_VoutOverlay {
     SDL_VoutOverlay_Opaque  *opaque;                                     /* */
 
     void    (*free_l)(SDL_VoutOverlay *overlay);                         /* */
-    int     (*lock)(SDL_VoutOverlay *overlay);                           /* */
-    int     (*unlock)(SDL_VoutOverlay *overlay);                         /* */
-    void    (*unref)(SDL_VoutOverlay *overlay);                          /* */
+    int     (*lock)(SDL_VoutOverlay *overlay);                           /* 加锁*/
+    int     (*unlock)(SDL_VoutOverlay *overlay);                         /* 解锁*/
+    void    (*unref)(SDL_VoutOverlay *overlay);                          /* 释放*/
 
-    int     (*func_fill_frame)(SDL_VoutOverlay *overlay, const AVFrame *frame);
+    int     (*func_fill_frame)(SDL_VoutOverlay *overlay, const AVFrame *frame); /* */
 };
 
 typedef struct SDL_Vout_Opaque SDL_Vout_Opaque;

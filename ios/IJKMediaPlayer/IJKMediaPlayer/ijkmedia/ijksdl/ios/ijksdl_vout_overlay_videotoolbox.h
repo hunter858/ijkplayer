@@ -28,8 +28,9 @@
 #include "ijksdl_stdinc.h"
 #include "ijksdl_vout.h"
 #include "ijksdl_inc_ffmpeg.h"
-
+/* */
 SDL_VoutOverlay *SDL_VoutVideoToolBox_CreateOverlay(int width, int height, SDL_Vout *vout);
+/* */
 CVPixelBufferRef SDL_VoutOverlayVideoToolBox_GetCVPixelBufferRef(SDL_VoutOverlay *overlay);
 
 #endif

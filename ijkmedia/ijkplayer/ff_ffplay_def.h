@@ -483,6 +483,8 @@ static SDL_Renderer *renderer;
  * end at line 330 in ffplay.c
  * near packet_queue_put
  ****************************************************************************/
+
+/* 音/视频 缓冲信息结构体*/
 typedef struct FFTrackCacheStatistic
 {
     int64_t duration;
@@ -500,8 +502,8 @@ typedef struct FFStatistic
     float avdiff;
     int64_t bit_rate;
 
-    FFTrackCacheStatistic video_cache;
-    FFTrackCacheStatistic audio_cache;
+    FFTrackCacheStatistic video_cache;  /* 视频缓冲*/
+    FFTrackCacheStatistic audio_cache;  /* 音频缓冲*/
 
     int64_t buf_backwards;
     int64_t buf_forwards;
