@@ -40,7 +40,7 @@ static int func_run_sync(IJKFF_Pipenode *node)
 
     return ffp_video_thread(opaque->ffp);
 }
-
+/* 创建ffmpeg 软解码器*/
 IJKFF_Pipenode *ffpipenode_create_video_decoder_from_ffplay(FFPlayer *ffp)
 {
     IJKFF_Pipenode *node = ffpipenode_alloc(sizeof(IJKFF_Pipenode_Opaque));

@@ -41,6 +41,7 @@ IJKFF_Pipeline *ffpipeline_alloc(SDL_Class *opaque_class, size_t opaque_size)
     return pipeline;
 }
 
+/* */
 void ffpipeline_free(IJKFF_Pipeline *pipeline)
 {
     if (!pipeline)
@@ -55,6 +56,7 @@ void ffpipeline_free(IJKFF_Pipeline *pipeline)
     free(pipeline);
 }
 
+/* */
 void ffpipeline_free_p(IJKFF_Pipeline **pipeline)
 {
     if (!pipeline)

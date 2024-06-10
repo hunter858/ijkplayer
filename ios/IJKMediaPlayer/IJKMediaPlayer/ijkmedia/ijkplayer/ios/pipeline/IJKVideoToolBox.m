@@ -32,10 +32,12 @@ inline static Ijk_VideoToolBox *Ijk_VideoToolbox_CreateInternal(int async, FFPla
     if (!vtb)
         return NULL;
     if (async) {
+        /* async*/
         vtb->opaque = videotoolbox_async_create(ffp, ic);
         vtb->decode_frame = videotoolbox_async_decode_frame;
         vtb->free = videotoolbox_async_free;
     } else {
+        /* sync创建videotoolBox*/
         vtb->opaque = videotoolbox_sync_create(ffp, ic);
         vtb->decode_frame = videotoolbox_sync_decode_frame;
         vtb->free = videotoolbox_sync_free;
@@ -47,11 +49,11 @@ inline static Ijk_VideoToolBox *Ijk_VideoToolbox_CreateInternal(int async, FFPla
     }
     return vtb;
 }
-
+/* 异步创建videotoolBox*/
 Ijk_VideoToolBox *Ijk_VideoToolbox_Async_Create(FFPlayer* ffp, AVCodecContext* ic) {
     return Ijk_VideoToolbox_CreateInternal(1, ffp, ic);
 }
-
+/* 同步创建videotoolBox*/
 Ijk_VideoToolBox *Ijk_VideoToolbox_Sync_Create(FFPlayer* ffp, AVCodecContext* ic) {
     return Ijk_VideoToolbox_CreateInternal(0, ffp, ic);
 }

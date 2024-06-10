@@ -36,7 +36,7 @@
 struct SDL_Aout_Opaque {
     IJKSDLAudioQueueController *aoutController;
 };
-
+/* 创建iOS平台的音频播放工具*/
 static int aout_open_audio(SDL_Aout *aout, const SDL_AudioSpec *desired, SDL_AudioSpec *obtained)
 {
     assert(desired);
@@ -55,6 +55,7 @@ static int aout_open_audio(SDL_Aout *aout, const SDL_AudioSpec *desired, SDL_Aud
     return 0;
 }
 
+/* 音频暂停/播放*/
 static void aout_pause_audio(SDL_Aout *aout, int pause_on)
 {
     SDLTRACE("aout_pause_audio(%d)\n", pause_on);
@@ -67,6 +68,7 @@ static void aout_pause_audio(SDL_Aout *aout, int pause_on)
     }
 }
 
+/* 音频 刷新清空队列*/
 static void aout_flush_audio(SDL_Aout *aout)
 {
     SDLTRACE("aout_flush_audio()\n");
@@ -75,6 +77,7 @@ static void aout_flush_audio(SDL_Aout *aout)
     [opaque->aoutController flush];
 }
 
+/* 音频相关销毁*/
 static void aout_close_audio(SDL_Aout *aout)
 {
     SDLTRACE("aout_close_audio()\n");
@@ -83,6 +86,7 @@ static void aout_close_audio(SDL_Aout *aout)
     [opaque->aoutController close];
 }
 
+/* 音频，播放速率*/
 static void aout_set_playback_rate(SDL_Aout *aout, float playbackRate)
 {
     SDLTRACE("aout_close_audio()\n");
@@ -91,6 +95,7 @@ static void aout_set_playback_rate(SDL_Aout *aout, float playbackRate)
     [opaque->aoutController setPlaybackRate:playbackRate];
 }
 
+/* 音频、音量控制*/
 static void aout_set_playback_volume(SDL_Aout *aout, float volume)
 {
     SDLTRACE("aout_set_volume()\n");
@@ -99,17 +104,20 @@ static void aout_set_playback_volume(SDL_Aout *aout, float volume)
     [opaque->aoutController setPlaybackVolume:volume];
 }
 
+/* 音频，获取音频延迟时间（缓冲内容长度决定的）*/
 static double auout_get_latency_seconds(SDL_Aout *aout)
 {
     SDL_Aout_Opaque *opaque = aout->opaque;
     return [opaque->aoutController get_latency_seconds];
 }
 
+/* 音频、每秒回调次数*/
 static int aout_get_persecond_callbacks(SDL_Aout *aout)
 {
     return SDL_IOS_AUDIO_MAX_CALLBACKS_PER_SEC;
 }
 
+/* 释放音频相关类*/
 static void aout_free_l(SDL_Aout *aout)
 {
     if (!aout)
@@ -126,6 +134,7 @@ static void aout_free_l(SDL_Aout *aout)
     SDL_Aout_FreeInternal(aout);
 }
 
+/* 创建iOS平台的AudioUnit用于播放音频*/
 SDL_Aout *SDL_AoutIos_CreateForAudioUnit()
 {
     SDL_Aout *aout = SDL_Aout_CreateInternal(sizeof(SDL_Aout_Opaque));

@@ -42,17 +42,17 @@ typedef struct AVMessage {
 /* 消息队列（环）*/
 typedef struct MessageQueue {
     AVMessage *first_msg, *last_msg;
-    int nb_messages;    /* 当前队列消息数量*/
-    int abort_request;  /* 中断*/
-    SDL_mutex *mutex;   /* 互斥锁*/
-    SDL_cond *cond;     /* 条件变量*/
+    int nb_messages;                /* 当前队列消息数量*/
+    int abort_request;              /* 中断*/
+    SDL_mutex *mutex;               /* 互斥锁*/
+    SDL_cond *cond;                 /* 条件变量*/
 
-    AVMessage *recycle_msg; /*消息对量释放函数指针*/
-    int recycle_count;  /* */
-    int alloc_count;    /* */
+    AVMessage *recycle_msg;         /*消息对量释放函数指针*/
+    int recycle_count;              /* */
+    int alloc_count;                /* */
 } MessageQueue;
 
-/*销毁AVMessage 对象方法*/
+/* 销毁AVMessage 对象方法*/
 inline static void msg_free_res(AVMessage *msg)
 {
     if (!msg || !msg->obj)

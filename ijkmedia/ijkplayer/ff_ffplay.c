@@ -2272,6 +2272,7 @@ static int decoder_start(Decoder *d, int (*fn)(void *), void *arg, const char *n
     return 0;
 }
 
+/* ffplay开始视频解码操作*/
 static int ffplay_video_thread(void *arg)
 {
     FFPlayer *ffp = arg;

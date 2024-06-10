@@ -33,16 +33,17 @@
 #include "ijkplayer/pipeline/ffpipeline_ffplay.h"
 #include "pipeline/ffpipeline_ios.h"
 
+/* 创建iOS平台的 IjkMediaPlayer*/
 IjkMediaPlayer *ijkmp_ios_create(int (*msg_loop)(void*))
 {
     IjkMediaPlayer *mp = ijkmp_create(msg_loop);
     if (!mp)
         goto fail;
-
+    /* 视频输出，通过openGLES2 创建*/
     mp->ffplayer->vout = SDL_VoutIos_CreateForGLES2();
     if (!mp->ffplayer->vout)
         goto fail;
-
+    /* 播放pipline 也是iOS平台特有的创建*/
     mp->ffplayer->pipeline = ffpipeline_create_from_ios(mp->ffplayer);
     if (!mp->ffplayer->pipeline)
         goto fail;
