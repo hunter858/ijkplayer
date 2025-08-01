@@ -105,8 +105,9 @@
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
 
     NSArray *item = self.sampleList[indexPath.row];
-    NSURL   *url  = [NSURL URLWithString:item[1]];
+//    NSURL   *url  = [NSURL URLWithString:item[1]];
 
+    NSURL *url = [NSURL URLWithString:@"rtsp://172.17.112.195:8554/mystream"];
     [self.navigationController presentViewController:[[IJKVideoViewController alloc] initWithURL:url] animated:YES completion:^{}];
 }
 

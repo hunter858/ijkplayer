@@ -75,6 +75,42 @@
 
     IJKFFOptions *options = [IJKFFOptions optionsByDefault];
 
+    /* start*/
+    [options setOptionValue:@"1" forKey:@"mediacodec-hevc" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"0" forKey:@"mediacodec" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"0" forKey:@"mediacodec-auto-rotate" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"0" forKey:@"mediacodec-handle-resolution-change" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"1" forKey:@"analyzeduration" ofCategory:kIJKFFOptionCategoryFormat];
+
+    [options setOptionValue:@"tcp" forKey:@"rtsp_transport" ofCategory:kIJKFFOptionCategoryFormat];
+    [options setOptionValue:@"100" forKey:@"analyzemaxduration" ofCategory:kIJKFFOptionCategoryFormat];
+    [options setOptionValue:@"1" forKey:@"flush_packets" ofCategory:kIJKFFOptionCategoryFormat];
+    [options setOptionValue:@"1" forKey:@"start-on-prepared" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"1" forKey:@"fast" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"0" forKey:@"packet-buffering" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"0" forKey:@"mediacodec-auto-rotate" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"0" forKey:@"mediacodec-handle-resolution-change" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"1024" forKey:@"max-buffer-size" ofCategory:kIJKFFOptionCategoryFormat];
+    [options setOptionValue:@"2" forKey:@"min-frames" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"3" forKey:@"max_cached_duration" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"1" forKey:@"infbuf" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"nobuffer" forKey:@"fflags" ofCategory:kIJKFFOptionCategoryFormat];
+    [options setOptionValue:@"200" forKey:@"probesize" ofCategory:kIJKFFOptionCategoryFormat];
+    [options setOptionValue:@"5" forKey:@"reconnect" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"0" forKey:@"http-detect-range-support" ofCategory:kIJKFFOptionCategoryFormat];
+    [options setOptionValue:@"0" forKey:@"skip_loop_filter" ofCategory:kIJKFFOptionCategoryCodec];
+    [options setOptionValue:@"0" forKey:@"skip_frame" ofCategory:kIJKFFOptionCategoryCodec];
+    [options setOptionValue:@"30" forKey:@"framedrop" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"3" forKey:@"min-frames" ofCategory:kIJKFFOptionCategoryPlayer];
+//    [options setOptionValue:@"1" forKey:@"an" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setOptionValue:@"fcc-yv12" forKey:@"overlay-format" ofCategory:kIJKFFOptionCategoryPlayer];
+    [options setPlayerOptionIntValue:1 forKey:@"videotoolbox"];
+    [options setPlayerOptionIntValue:256000 forKey:@"videotoolbox-max-frame-width"]; 
+    //options setPlayerOptionValue:<#(NSString *)#> forKey:<#(NSString *)#>
+//    [options setOptionValue:@"rtp,rtmp,rtsp,tcp,udp" forKey:@"protocol_whitelist" ofCategory:kIJKFFOptionCategoryFormat];
+    
+    /* end*/
+    
     self.player = [[IJKFFMoviePlayerController alloc] initWithContentURL:self.url withOptions:options];
     self.player.view.autoresizingMask = UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
     self.player.view.frame = self.view.bounds;
